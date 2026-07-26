@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 
 contract Executor is AccessControl {
     constructor() {
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
 
-    function execute(address[] calldata targets, bytes[] memory data)
-        external
-        onlyRole(DEFAULT_ADMIN_ROLE)
-    {
+    function execute(
+        address[] calldata targets,
+        bytes[] memory data
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         bool success;
         bytes memory returnData;
         require(targets.length == data.length, "INVALID_INPUT");

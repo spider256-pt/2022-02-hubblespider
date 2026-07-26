@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
-import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
-import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {
+    SafeERC20
+} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-import { HubbleBase } from "./legos/HubbleBase.sol";
+import {HubbleBase} from "./legos/HubbleBase.sol";
 import {
     ERC20Detailed,
     IClearingHouse,
@@ -19,9 +21,9 @@ import {
 } from "./Interfaces.sol";
 
 /**
-* @title This contract is used for posting margin (collateral), realizing PnL etc.
-* @notice Most notable operations include addMargin, removeMargin and liquidations
-*/
+ * @title This contract is used for posting margin (collateral), realizing PnL etc.
+ * @notice Most notable operations include addMargin, removeMargin and liquidations
+ */
 contract MarginAccount is IMarginAccount, HubbleBase {
     using SafeERC20 for IERC20;
     using SafeCast for uint256;
@@ -36,12 +38,12 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     error NOT_LIQUIDATABLE(IMarginAccount.LiquidationStatus);
 
     /**
-    * @dev This is only used to group variables to avoid a solidity stack too deep error
-    *   incentivePerDollar How many $ liquidator gets for each $ they repay e.g. they might get $1.05 for every $1 liquidation. >= PRECISION
-    *   repayAble The maximum debt that can be settled for an account undergoing a liquidation
-    *   priceCollateral Most recent oracle price (chainlink) of the collateral that is being seized for an account undergoing a liquidation
-    *   decimals Decimals for the collateral being seized
-    */
+     * @dev This is only used to group variables to avoid a solidity stack too deep error
+     *   incentivePerDollar How many $ liquidator gets for each $ they repay e.g. they might get $1.05 for every $1 liquidation. >= PRECISION
+     *   repayAble The maximum debt that can be settled for an account undergoing a liquidation
+     *   priceCollateral Most recent oracle price (chainlink) of the collateral that is being seized for an account undergoing a liquidation
+     *   decimals Decimals for the collateral being seized
+     */
     struct LiquidationBuffer {
         LiquidationStatus status;
         uint8 decimals;
@@ -64,16 +66,16 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     Collateral[] public supportedCollateral;
 
     /**
-    * @notice How many $ liquidator gets for each $ they repay e.g. they might get $1.05 for every $1 liquidation
-    * @dev In the above scenario, this value will be %0.05 i.e. 5 cents incentive per dollar repayed
-    */
+     * @notice How many $ liquidator gets for each $ they repay e.g. they might get $1.05 for every $1 liquidation
+     * @dev In the above scenario, this value will be %0.05 i.e. 5 cents incentive per dollar repayed
+     */
     uint public liquidationIncentive;
 
     /**
-    * @notice Maps index in supportedCollateral => trader => balance
-    * @dev equivalent to margin(uint idx, address user)
-    */
-    mapping(uint => mapping(address => int)) override public margin;
+     * @notice Maps index in supportedCollateral => trader => balance
+     * @dev equivalent to margin(uint idx, address user)
+     */
+    mapping(uint => mapping(address => int)) public override margin;
 
     uint256[50] private __gap;
 
@@ -82,34 +84,59 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /* ****************** */
 
     /// @notice Emitted when user adds margin for any of the supported collaterals
-    event MarginAdded(address indexed trader, uint256 indexed idx, uint amount, uint256 timestamp);
+    event MarginAdded(
+        address indexed trader,
+        uint256 indexed idx,
+        uint amount,
+        uint256 timestamp
+    );
 
     /// @notice Emitted when user removes margin for any of the supported collaterals
-    event MarginRemoved(address indexed trader, uint256 indexed idx, uint256 amount, uint256 timestamp);
+    event MarginRemoved(
+        address indexed trader,
+        uint256 indexed idx,
+        uint256 amount,
+        uint256 timestamp
+    );
 
     /**
-    * @notice Mutates trader's vUSD balance
-    * @param trader Account who is realizing PnL
-    * @param realizedPnl Increase or decrease trader's vUSD balace by. +ve/-ve value means vUSD is added/removed respectively from trader's margin
-    */
-    event PnLRealized(address indexed trader, int256 realizedPnl, uint256 timestamp);
+     * @notice Mutates trader's vUSD balance
+     * @param trader Account who is realizing PnL
+     * @param realizedPnl Increase or decrease trader's vUSD balace by. +ve/-ve value means vUSD is added/removed respectively from trader's margin
+     */
+    event PnLRealized(
+        address indexed trader,
+        int256 realizedPnl,
+        uint256 timestamp
+    );
 
     /**
-    * @notice Emitted when a trader's margin account is liquidated i.e. their vUSD debt is repayed in exchange for their collateral
-    * @param trader Trader whose margin account was liquidated
-    * @param idx Index of the collateral that was seized during the liquidation
-    * @param seizeAmount Amount of the collateral that was seized during the liquidation
-    * @param repayAmount The debt that was repayed
-    */
-    event MarginAccountLiquidated(address indexed trader, uint indexed idx, uint seizeAmount, uint repayAmount, uint256 timestamp);
+     * @notice Emitted when a trader's margin account is liquidated i.e. their vUSD debt is repayed in exchange for their collateral
+     * @param trader Trader whose margin account was liquidated
+     * @param idx Index of the collateral that was seized during the liquidation
+     * @param seizeAmount Amount of the collateral that was seized during the liquidation
+     * @param repayAmount The debt that was repayed
+     */
+    event MarginAccountLiquidated(
+        address indexed trader,
+        uint indexed idx,
+        uint seizeAmount,
+        uint repayAmount,
+        uint256 timestamp
+    );
 
     /**
-    * @notice Emitted when funds from insurance fund are tasked to settle system's bad debt
-    * @param trader Account for which the bad debt was settled
-    * @param seized Collateral amounts that were seized
-    * @param repayAmount Debt that was settled. it's exactly equal to -vUSD when vUSD < 0
-    */
-    event SettledBadDebt(address indexed trader, uint[] seized, uint repayAmount, uint256 timestamp);
+     * @notice Emitted when funds from insurance fund are tasked to settle system's bad debt
+     * @param trader Account for which the bad debt was settled
+     * @param seized Collateral amounts that were seized
+     * @param repayAmount Debt that was settled. it's exactly equal to -vUSD when vUSD < 0
+     */
+    event SettledBadDebt(
+        address indexed trader,
+        uint[] seized,
+        uint repayAmount,
+        uint256 timestamp
+    );
 
     modifier onlyClearingHouse() {
         require(_msgSender() == address(clearingHouse), "Only clearingHouse");
@@ -132,52 +159,72 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /* ****************** */
 
     /**
-    * @notice Post margin
-    * @param idx Index of the supported collateral
-    * @param amount Amount to deposit (scaled same as the asset)
-    */
-    function addMargin(uint idx, uint amount) override external whenNotPaused {
+     * @notice Post margin
+     * @param idx Index of the supported collateral
+     * @param amount Amount to deposit (scaled same as the asset)
+     */
+    function addMargin(uint idx, uint amount) external override whenNotPaused {
         addMarginFor(idx, amount, _msgSender());
     }
 
     /**
-    * @notice Post margin for another account
-    * @param idx Index of the supported collateral
-    * @param amount Amount to deposit (scaled same as the asset)
-    * @param to Account to post margin for
-    */
-    function addMarginFor(uint idx, uint amount, address to) override public whenNotPaused {
+     * @notice Post margin for another account
+     * @param idx Index of the supported collateral
+     * @param amount Amount to deposit (scaled same as the asset)
+     * @param to Account to post margin for
+     */
+    function addMarginFor(
+        uint idx,
+        uint amount,
+        address to
+    ) public override whenNotPaused {
         require(amount > 0, "Add non-zero margin");
         // will revert for idx >= supportedCollateral.length
         if (idx == VUSD_IDX) {
             _transferInVusd(_msgSender(), amount);
         } else {
-            supportedCollateral[idx].token.safeTransferFrom(_msgSender(), address(this), amount);
+            supportedCollateral[idx].token.safeTransferFrom(
+                _msgSender(),
+                address(this),
+                amount
+            );
         }
         margin[idx][to] += amount.toInt256();
         emit MarginAdded(to, idx, amount, _blockTimestamp());
     }
 
     /**
-    * @notice Withdraw margin.
-    *   Collateral can not be withdrawn if vUSD balance is < 0.
-    * @dev If the contract has insufficient vUSD balance, a loan is taken from the vUSD contract.
-    * @param idx Index of the supported collateral
-    * @param amount Amount to withdraw (scaled same as the asset)
-    */
-    function removeMargin(uint idx, uint256 amount) override external whenNotPaused {
+     * @notice Withdraw margin.
+     *   Collateral can not be withdrawn if vUSD balance is < 0.
+     * @dev If the contract has insufficient vUSD balance, a loan is taken from the vUSD contract.
+     * @param idx Index of the supported collateral
+     * @param amount Amount to withdraw (scaled same as the asset)
+     */
+    function removeMargin(
+        uint idx,
+        uint256 amount
+    ) external override whenNotPaused {
         address trader = _msgSender();
 
         // credit funding payments
         clearingHouse.updatePositions(trader);
 
-        require(margin[VUSD_IDX][trader] >= 0, "Cannot remove margin when vusd balance is negative");
-        require(margin[idx][trader] >= amount.toInt256(), "Insufficient balance");
+        require(
+            margin[VUSD_IDX][trader] >= 0,
+            "Cannot remove margin when vusd balance is negative"
+        );
+        require(
+            margin[idx][trader] >= amount.toInt256(),
+            "Insufficient balance"
+        );
 
         margin[idx][trader] -= amount.toInt256();
 
         // Check minimum margin requirement after withdrawal
-        require(clearingHouse.isAboveMinAllowableMargin(trader), "MA.removeMargin.Below_MM");
+        require(
+            clearingHouse.isAboveMinAllowableMargin(trader),
+            "MA.removeMargin.Below_MM"
+        );
 
         if (idx == VUSD_IDX) {
             _transferOutVusd(trader, amount);
@@ -188,17 +235,16 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     }
 
     /**
-    * @notice Invoked to realize PnL, credit/debit funding payments, pay trade and liquidation fee
-    * @dev Will only make a change to VUSD balance.
-    *   only clearingHouse is authorized to call.
-    * @param trader Account to realize PnL for
-    * @param realizedPnl Amount to credit/debit
-    */
-    function realizePnL(address trader, int256 realizedPnl)
-        override
-        external
-        onlyClearingHouse
-    {
+     * @notice Invoked to realize PnL, credit/debit funding payments, pay trade and liquidation fee
+     * @dev Will only make a change to VUSD balance.
+     *   only clearingHouse is authorized to call.
+     * @param trader Account to realize PnL for
+     * @param realizedPnl Amount to credit/debit
+     */
+    function realizePnL(
+        address trader,
+        int256 realizedPnl
+    ) external override onlyClearingHouse {
         // -ve PnL will reduce balance
         if (realizedPnl != 0) {
             margin[VUSD_IDX][trader] += realizedPnl;
@@ -206,11 +252,10 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         }
     }
 
-    function transferOutVusd(address recipient, uint amount)
-        override
-        external
-        onlyClearingHouse
-    {
+    function transferOutVusd(
+        address recipient,
+        uint amount
+    ) external override onlyClearingHouse {
         _transferOutVusd(recipient, amount);
     }
 
@@ -219,30 +264,40 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /* ****************** */
 
     /**
-    * @notice Determines if a trader's margin account can be liquidated now
-    * @param trader Account to check liquidation status for
-    * @param includeFunding whether to include funding payments before checking liquidation status
-    * @return _isLiquidatable Whether the account can be liquidated; reason if not
-    * @return repayAmount Trader's debt i.e. the max amount that they can be liquidated for
-    * @return incentivePerDollar How many $ liquidator gets for each $ they repay
-    *   e.g. they might get $1.05 for every $1 that is repayed.
-    */
-    function isLiquidatable(address trader, bool includeFunding)
-        override
+     * @notice Determines if a trader's margin account can be liquidated now
+     * @param trader Account to check liquidation status for
+     * @param includeFunding whether to include funding payments before checking liquidation status
+     * @return _isLiquidatable Whether the account can be liquidated; reason if not
+     * @return repayAmount Trader's debt i.e. the max amount that they can be liquidated for
+     * @return incentivePerDollar How many $ liquidator gets for each $ they repay
+     *   e.g. they might get $1.05 for every $1 that is repayed.
+     */
+    function isLiquidatable(
+        address trader,
+        bool includeFunding
+    )
         public
         view
-        returns(IMarginAccount.LiquidationStatus _isLiquidatable, uint repayAmount, uint incentivePerDollar)
+        override
+        returns (
+            IMarginAccount.LiquidationStatus _isLiquidatable,
+            uint repayAmount,
+            uint incentivePerDollar
+        )
     {
         int vusdBal = margin[VUSD_IDX][trader];
         if (includeFunding) {
             vusdBal -= clearingHouse.getTotalFunding(trader);
         }
-        if (vusdBal >= 0) { // nothing to liquidate
+        if (vusdBal >= 0) {
+            // nothing to liquidate
             return (IMarginAccount.LiquidationStatus.NO_DEBT, 0, 0);
         }
 
-        (uint256 notionalPosition,) = clearingHouse.getTotalNotionalPositionAndUnrealizedPnl(trader);
-        if (notionalPosition != 0) { // Liquidate positions before liquidating margin account
+        (uint256 notionalPosition, ) = clearingHouse
+            .getTotalNotionalPositionAndUnrealizedPnl(trader);
+        if (notionalPosition != 0) {
+            // Liquidate positions before liquidating margin account
             return (IMarginAccount.LiquidationStatus.OPEN_POSITIONS, 0, 0);
         }
 
@@ -266,7 +321,7 @@ contract MarginAccount is IMarginAccount, HubbleBase {
                 liquidationIncentive, // incentivePerDollar = PRECISION + liquidationIncentive <= 1.1
                 // divide up all the extra dollars in proportion to repay amount
                 // note that spot value here is inclusive of the -ve vUSD value
-                spot.toUint256() * PRECISION / repayAmount
+                (spot.toUint256() * PRECISION) / repayAmount
             );
         } /* else {
             Since the protocol is already in deficit we don't have any money to give out as liquidationIncentive
@@ -281,15 +336,20 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     }
 
     /**
-    * @notice Liquidate a trader while mentioning the exact repay amount while capping "slippage" on the seized collateral
-    *   This maybe be considered as a "swapExactInput" operation.
-    *   It's required that trader has no open positions.
-    * @param trader Account to liquidate
-    * @param repay Amount to repay
-    * @param idx Index of the collateral to seize
-    * @param minSeizeAmount Min collateral output amount
-    */
-    function liquidateExactRepay(address trader, uint repay, uint idx, uint minSeizeAmount) external whenNotPaused {
+     * @notice Liquidate a trader while mentioning the exact repay amount while capping "slippage" on the seized collateral
+     *   This maybe be considered as a "swapExactInput" operation.
+     *   It's required that trader has no open positions.
+     * @param trader Account to liquidate
+     * @param repay Amount to repay
+     * @param idx Index of the collateral to seize
+     * @param minSeizeAmount Min collateral output amount
+     */
+    function liquidateExactRepay(
+        address trader,
+        uint repay,
+        uint idx,
+        uint minSeizeAmount
+    ) external whenNotPaused {
         clearingHouse.updatePositions(trader); // credits/debits funding
         LiquidationBuffer memory buffer = _getLiquidationInfo(trader, idx);
         if (buffer.status != IMarginAccount.LiquidationStatus.IS_LIQUIDATABLE) {
@@ -299,15 +359,20 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     }
 
     /**
-    * @notice Liquidate a trader while mentioning the exact collateral amount to be seized while capping "slippage" on the repay amount.
-    *   This maybe be considered as a "swapExactOutput" operation.
-    *   It's required that trader has no open positions.
-    * @param trader Account to liquidate
-    * @param maxRepay Max vUSD input amount
-    * @param idx Index of the collateral to seize
-    * @param seize Exact collateral amount desired to be seized
-    */
-    function liquidateExactSeize(address trader, uint maxRepay, uint idx, uint seize) external whenNotPaused {
+     * @notice Liquidate a trader while mentioning the exact collateral amount to be seized while capping "slippage" on the repay amount.
+     *   This maybe be considered as a "swapExactOutput" operation.
+     *   It's required that trader has no open positions.
+     * @param trader Account to liquidate
+     * @param maxRepay Max vUSD input amount
+     * @param idx Index of the collateral to seize
+     * @param seize Exact collateral amount desired to be seized
+     */
+    function liquidateExactSeize(
+        address trader,
+        uint maxRepay,
+        uint idx,
+        uint seize
+    ) external whenNotPaused {
         clearingHouse.updatePositions(trader); // credits/debits funding
         LiquidationBuffer memory buffer = _getLiquidationInfo(trader, idx);
         if (buffer.status != IMarginAccount.LiquidationStatus.IS_LIQUIDATABLE) {
@@ -317,24 +382,36 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     }
 
     /**
-    * @notice Either seize all available collateral
-    *   OR settle debt completely with (most likely) left over collateral.
-    *   It's required that trader has no open positions.
-    *   Seized collateral at it's current oracle price should be acceptable to the liquidator.
-    * @param trader Account to liquidate
-    * @param maxRepay Max vUSD input amount
-    * @param idxs Indices of the collateral to seize
-    */
-    function liquidateFlexible(address trader, uint maxRepay, uint[] calldata idxs) external whenNotPaused {
+     * @notice Either seize all available collateral
+     *   OR settle debt completely with (most likely) left over collateral.
+     *   It's required that trader has no open positions.
+     *   Seized collateral at it's current oracle price should be acceptable to the liquidator.
+     * @param trader Account to liquidate
+     * @param maxRepay Max vUSD input amount
+     * @param idxs Indices of the collateral to seize
+     */
+    function liquidateFlexible(
+        address trader,
+        uint maxRepay,
+        uint[] calldata idxs
+    ) external whenNotPaused {
         clearingHouse.updatePositions(trader); // credits/debits funding
         uint repayed;
         for (uint i = 0; i < idxs.length; i++) {
-            LiquidationBuffer memory buffer = _getLiquidationInfo(trader, idxs[i]);
+            LiquidationBuffer memory buffer = _getLiquidationInfo(
+                trader,
+                idxs[i]
+            );
             // revert only if trader has open positions, otherwise fail silently
-            if (buffer.status == IMarginAccount.LiquidationStatus.OPEN_POSITIONS) {
+            if (
+                buffer.status == IMarginAccount.LiquidationStatus.OPEN_POSITIONS
+            ) {
                 revert NOT_LIQUIDATABLE(buffer.status);
             }
-            if (buffer.status != IMarginAccount.LiquidationStatus.IS_LIQUIDATABLE) {
+            if (
+                buffer.status !=
+                IMarginAccount.LiquidationStatus.IS_LIQUIDATABLE
+            ) {
                 break;
             }
             repayed = _liquidateFlexible(trader, maxRepay, idxs[i]);
@@ -343,15 +420,19 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     }
 
     /**
-    * @notice Invoke a bad debt settlement using the insurance fund.
-    *   It's required that trader has no open positions when settling bad debt.
-    * @dev Debt is said to be bad when the spot value of user's collateral is not enough to cover their -ve vUSD balance
-    *   Since there are no open positions, debit/credit funding payments is not required.
-    * @param trader Account for which the bad debt needs to be settled
-    */
+     * @notice Invoke a bad debt settlement using the insurance fund.
+     *   It's required that trader has no open positions when settling bad debt.
+     * @dev Debt is said to be bad when the spot value of user's collateral is not enough to cover their -ve vUSD balance
+     *   Since there are no open positions, debit/credit funding payments is not required.
+     * @param trader Account for which the bad debt needs to be settled
+     */
     function settleBadDebt(address trader) external whenNotPaused {
-        (uint256 notionalPosition,) = clearingHouse.getTotalNotionalPositionAndUnrealizedPnl(trader);
-        require(notionalPosition == 0, "Liquidate positions before settling bad debt");
+        (uint256 notionalPosition, ) = clearingHouse
+            .getTotalNotionalPositionAndUnrealizedPnl(trader);
+        require(
+            notionalPosition == 0,
+            "Liquidate positions before settling bad debt"
+        );
 
         // The spot value of their collateral minus their vUSD obligation is a negative value
         require(getSpotCollateralValue(trader) < 0, "Above bad debt threshold");
@@ -374,7 +455,10 @@ contract MarginAccount is IMarginAccount, HubbleBase {
             int amount = margin[i][trader];
             if (amount > 0) {
                 margin[i][trader] = 0;
-                assets[i].token.safeTransfer(address(insuranceFund), amount.toUint256());
+                assets[i].token.safeTransfer(
+                    address(insuranceFund),
+                    amount.toUint256()
+                );
                 seized[i] = amount.toUint256();
             }
         }
@@ -386,11 +470,15 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /* ********************* */
 
     /**
-    * @dev This function wil either seize all available collateral of type idx
-    * OR settle debt completely with (most likely) left over collateral
-    * @return Debt repayed <= repayble i.e. user's max debt
-    */
-    function _liquidateFlexible(address trader, uint maxRepay, uint idx) internal whenNotPaused returns(uint /* repayed */) {
+     * @dev This function wil either seize all available collateral of type idx
+     * OR settle debt completely with (most likely) left over collateral
+     * @return Debt repayed <= repayble i.e. user's max debt
+     */
+    function _liquidateFlexible(
+        address trader,
+        uint maxRepay,
+        uint idx
+    ) internal whenNotPaused returns (uint /* repayed */) {
         LiquidationBuffer memory buffer = _getLiquidationInfo(trader, idx);
 
         // Q. Can user's margin cover the entire debt?
@@ -409,13 +497,14 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         }
 
         // A.2 No, collateral can not cover the entire debt. Seize all of it.
-        return _liquidateExactSeize(
-            buffer,
-            trader,
-            maxRepay,
-            idx,
-            margin[idx][trader].toUint256()
-        );
+        return
+            _liquidateExactSeize(
+                buffer,
+                trader,
+                maxRepay,
+                idx,
+                margin[idx][trader].toUint256()
+            );
     }
 
     function _liquidateExactRepay(
@@ -424,13 +513,13 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         uint repay,
         uint idx,
         uint minSeizeAmount
-    )
-        internal
-        returns (uint seized)
-    {
+    ) internal returns (uint seized) {
         // determine the seizable collateral amount on the basis of the most recent chainlink price feed
         seized = _min(
-            _scaleDecimals(repay * buffer.incentivePerDollar, buffer.decimals - 6) / buffer.priceCollateral,
+            _scaleDecimals(
+                repay * buffer.incentivePerDollar,
+                buffer.decimals - 6
+            ) / buffer.priceCollateral,
             // can't seize more than available
             // this also protects the liquidator in the scenario that they were front-run and only a small seize isn't worth it for them
             margin[idx][trader].toUint256()
@@ -445,39 +534,52 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         uint maxRepay,
         uint idx,
         uint seize
-    )
-        internal
-        returns (uint repay)
-    {
+    ) internal returns (uint repay) {
         repay = _seizeToRepay(buffer, seize);
         require(repay <= maxRepay, "Need to repay more to seize that much");
         _executeLiquidation(trader, repay, idx, seize, buffer.repayAble);
     }
 
     /**
-    * @dev reverts if margin account is not liquidatable
-    */
-    function _getLiquidationInfo(address trader, uint idx) internal view returns (LiquidationBuffer memory buffer) {
-        require(idx > VUSD_IDX && idx < supportedCollateral.length, "collateral not seizable");
-        (buffer.status, buffer.repayAble, buffer.incentivePerDollar) = isLiquidatable(trader, false);
+     * @dev reverts if margin account is not liquidatable
+     */
+    function _getLiquidationInfo(
+        address trader,
+        uint idx
+    ) internal view returns (LiquidationBuffer memory buffer) {
+        require(
+            idx > VUSD_IDX && idx < supportedCollateral.length,
+            "collateral not seizable"
+        );
+        (
+            buffer.status,
+            buffer.repayAble,
+            buffer.incentivePerDollar
+        ) = isLiquidatable(trader, false);
         if (buffer.status == IMarginAccount.LiquidationStatus.IS_LIQUIDATABLE) {
             Collateral memory coll = supportedCollateral[idx];
-            buffer.priceCollateral = oracle.getUnderlyingPrice(address(coll.token)).toUint256();
+            buffer.priceCollateral = oracle
+                .getUnderlyingPrice(address(coll.token))
+                .toUint256();
             buffer.decimals = coll.decimals;
         }
     }
 
     /**
-    * @dev Peform the actual liquidation.
-    *   1. Pull the repay amount from liquidator's account and credit trader's VUSD margin
-    *   2. Debit the seize amount and transfer to liquidator
-    * @return The debt that is leftover to be paid
-    */
-    function _executeLiquidation(address trader, uint repay, uint idx, uint seize, uint repayAble)
-        internal
-        returns (uint /* left over repayable */)
-    {
-        if (repay == 0 || seize == 0) { // provides more flexibility, so prefer not reverting
+     * @dev Peform the actual liquidation.
+     *   1. Pull the repay amount from liquidator's account and credit trader's VUSD margin
+     *   2. Debit the seize amount and transfer to liquidator
+     * @return The debt that is leftover to be paid
+     */
+    function _executeLiquidation(
+        address trader,
+        uint repay,
+        uint idx,
+        uint seize,
+        uint repayAble
+    ) internal returns (uint /* left over repayable */) {
+        if (repay == 0 || seize == 0) {
+            // provides more flexibility, so prefer not reverting
             return repayAble;
         }
 
@@ -487,14 +589,23 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         margin[idx][trader] -= seize.toInt256();
         supportedCollateral[idx].token.safeTransfer(_msgSender(), seize);
 
-        emit MarginAccountLiquidated(trader, idx, seize, repay, _blockTimestamp());
+        emit MarginAccountLiquidated(
+            trader,
+            idx,
+            seize,
+            repay,
+            _blockTimestamp()
+        );
         return repayAble - repay; // will ensure that the liquidator isn't repaying more than user's debt (and seizing a bigger amount of their collateral)
     }
 
-    function _seizeToRepay(LiquidationBuffer memory buffer, uint seize) internal pure returns (uint repay) {
-        repay = seize * buffer.priceCollateral / (10 ** buffer.decimals);
+    function _seizeToRepay(
+        LiquidationBuffer memory buffer,
+        uint seize
+    ) internal pure returns (uint repay) {
+        repay = (seize * buffer.priceCollateral) / (10 ** buffer.decimals);
         if (buffer.incentivePerDollar > 0) {
-            repay = repay * PRECISION / buffer.incentivePerDollar;
+            repay = (repay * PRECISION) / buffer.incentivePerDollar;
         }
     }
 
@@ -502,30 +613,34 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /*        View        */
     /* ****************** */
 
-    function getSpotCollateralValue(address trader) override public view returns(int256 spot) {
-        (,spot) = weightedAndSpotCollateral(trader);
+    function getSpotCollateralValue(
+        address trader
+    ) public view override returns (int256 spot) {
+        (, spot) = weightedAndSpotCollateral(trader);
     }
 
-    function getNormalizedMargin(address trader) override public view returns(int256 weighted) {
-        (weighted,) = weightedAndSpotCollateral(trader);
+    function getNormalizedMargin(
+        address trader
+    ) public view override returns (int256 weighted) {
+        (weighted, ) = weightedAndSpotCollateral(trader);
     }
 
-    function weightedAndSpotCollateral(address trader)
-        public
-        view
-        returns (int256 weighted, int256 spot)
-    {
+    function weightedAndSpotCollateral(
+        address trader
+    ) public view returns (int256 weighted, int256 spot) {
         Collateral[] memory assets = supportedCollateral;
         Collateral memory _collateral;
 
         for (uint i = 0; i < assets.length; i++) {
             _collateral = assets[i];
 
-            int numerator = margin[i][trader] * oracle.getUnderlyingPrice(address(assets[i].token));
+            int numerator = margin[i][trader] *
+                oracle.getUnderlyingPrice(address(assets[i].token));
             uint denomDecimals = _collateral.decimals;
 
             spot += (numerator / int(10 ** denomDecimals));
-            weighted += (numerator * _collateral.weight.toInt256() / int(10 ** (denomDecimals + 6)));
+            weighted += ((numerator * _collateral.weight.toInt256()) /
+                int(10 ** (denomDecimals + 6)));
         }
     }
 
@@ -533,11 +648,16 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /*     UI Helpers     */
     /* ****************** */
 
-    function supportedAssets() external view override returns (Collateral[] memory) {
+    function supportedAssets()
+        external
+        view
+        override
+        returns (Collateral[] memory)
+    {
         return supportedCollateral;
     }
 
-    function supportedAssetsLen() override external view returns (uint) {
+    function supportedAssetsLen() external view override returns (uint) {
         return supportedCollateral.length;
     }
 
@@ -550,7 +670,10 @@ contract MarginAccount is IMarginAccount, HubbleBase {
 
         Collateral[] memory _collaterals = supportedCollateral;
         for (uint i = 0; i < _collaterals.length; i++) {
-            require(address(_collaterals[i].token) != _coin, "collateral exists");
+            require(
+                address(_collaterals[i].token) != _coin,
+                "collateral exists"
+            );
         }
         supportedCollateral.push(
             Collateral({
@@ -561,7 +684,10 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         );
     }
 
-    function _scaleDecimals(uint256 amount, uint8 decimals) internal pure returns(uint256) {
+    function _scaleDecimals(
+        uint256 amount,
+        uint8 decimals
+    ) internal pure returns (uint256) {
         return amount * (10 ** decimals);
     }
 
@@ -596,9 +722,15 @@ contract MarginAccount is IMarginAccount, HubbleBase {
     /*     Governance     */
     /* ****************** */
 
-    function syncDeps(address _registry, uint _liquidationIncentive) public onlyGovernance {
+    function syncDeps(
+        address _registry,
+        uint _liquidationIncentive
+    ) public onlyGovernance {
         // protecting against setting a very high liquidation incentive. Max 10%
-        require(_liquidationIncentive <= PRECISION / 10, "MA.syncDeps.LI_GT_10_percent");
+        require(
+            _liquidationIncentive <= PRECISION / 10,
+            "MA.syncDeps.LI_GT_10_percent"
+        );
         IRegistry registry = IRegistry(_registry);
         require(registry.marginAccount() == address(this), "Incorrect setup");
 
@@ -608,12 +740,18 @@ contract MarginAccount is IMarginAccount, HubbleBase {
         liquidationIncentive = _liquidationIncentive;
     }
 
-    function whitelistCollateral(address _coin, uint _weight) external onlyGovernance {
+    function whitelistCollateral(
+        address _coin,
+        uint _weight
+    ) external onlyGovernance {
         _addCollateral(_coin, _weight);
     }
 
     // function to change weight of an asset
-    function changeCollateralWeight(uint idx, uint _weight) external onlyGovernance {
+    function changeCollateralWeight(
+        uint idx,
+        uint _weight
+    ) external onlyGovernance {
         require(_weight <= PRECISION, "weight > 1e6");
         require(idx < supportedCollateral.length, "Collateral not supported");
         supportedCollateral[idx].weight = _weight;

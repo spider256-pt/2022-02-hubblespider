@@ -11,8 +11,8 @@ contract TestVUSD is Test {
     //////////////////////////////////////////////////////////////*/
 
     VUSD vusd;
-    DeployScrip deploy;
-    address spdier = makeAddr("spdier");
+    DeployScript deploy;
+    address spider = makeAddr("spider");
     uint256 constant INITIAL_AMOUNT = 1e18; //1 ehter
 
     /*//////////////////////////////////////////////////////////////
@@ -31,4 +31,27 @@ contract TestVUSD is Test {
     5. decimals
     6. setMaxWithdrawalProcesses
     */
+
+    /**
+    @dev to test the init() function
+    this function's moto is to set Token's name and symbol for the contract VUSD
+    */
+    function testinit() public {
+        vm.startPrank(spider);
+        //Arrange
+        uint256 beforemaxWithdrawalProcesses = vusd.maxWithdrawalProcesses();
+        uint256 aftermaxWithdrawalProcess;
+        //Act
+        vusd.init(address(spider));
+        aftermaxWithdrawalProcess = vusd.maxWithdrawalProcesses();
+        //Assert
+        assertEq(vusd.governance(), address(spider));
+        assertEq(vusd.name(), "Hubble USD");
+        assertEq(
+            aftermaxWithdrawalProcess,
+            100,
+            "The initialization not passed"
+        );
+        vm.stopPrank();
+    }
 }

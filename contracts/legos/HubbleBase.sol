@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { ERC2771Context } from "@openzeppelin/contracts/metatx/ERC2771Context.sol";
-import { Pausable } from "@openzeppelin/contracts/security/Pausable.sol";
-import { Context } from "@openzeppelin/contracts/utils/Context.sol";
+import {
+    ERC2771Context
+} from "@openzeppelin/contracts/metatx/ERC2771Context.sol";
+import {Pausable} from "@openzeppelin/contracts/security/Pausable.sol";
+import {Context} from "@openzeppelin/contracts/utils/Context.sol";
 
-import { Governable } from "./Governable.sol";
+import {Governable} from "./Governable.sol";
 
 /**
-* @title This contract is used for posting margin (collateral), realizing PnL etc.
-* @notice Most notable operations include addMargin, removeMargin and liquidations
-*/
+ * @title This contract is used for posting margin (collateral), realizing PnL etc.
+ * @notice Most notable operations include addMargin, removeMargin and liquidations
+ */
 contract HubbleBase is Governable, Pausable, ERC2771Context {
-
     /**
-    * @dev _trustedForwarder is an immutable var in ERC2771Context
-    */
+     * @dev _trustedForwarder is an immutable var in ERC2771Context
+     */
     constructor(address _trustedForwarder) ERC2771Context(_trustedForwarder) {}
 
-    function trustedForwarder() external view returns(address) {
+    function trustedForwarder() external view returns (address) {
         return _trustedForwarder;
     }
 
@@ -61,4 +62,3 @@ contract HubbleBase is Governable, Pausable, ERC2771Context {
         _unpause();
     }
 }
-

@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { ERC20PresetMinterPauser } from "@openzeppelin/contracts/token/ERC20/presets/ERC20PresetMinterPauser.sol";
-import { VUSD } from "../VUSD.sol";
+import {
+    ERC20PresetMinterPauser
+} from "@openzeppelin/contracts/token/ERC20/presets/ERC20PresetMinterPauser.sol";
+import {VUSD} from "../VUSD.sol";
 
 contract ERC20Mintable is ERC20PresetMinterPauser {
-
     uint8 _decimals;
 
-    constructor(string memory name_, string memory symbol_, uint8 decimals_)
-        ERC20PresetMinterPauser(name_, symbol_)
-    {
+    constructor(
+        string memory name_,
+        string memory symbol_,
+        uint8 decimals_
+    ) ERC20PresetMinterPauser(name_, symbol_) {
         _decimals = decimals_;
     }
 
@@ -25,11 +28,17 @@ contract RestrictedErc20 is ERC20Mintable {
 
     bool public transfersAllowed;
 
-    constructor(string memory name_, string memory symbol_, uint8 decimals_)
-        ERC20Mintable(name_, symbol_, decimals_) {}
+    constructor(
+        string memory name_,
+        string memory symbol_,
+        uint8 decimals_
+    ) ERC20Mintable(name_, symbol_, decimals_) {}
 
     function allowTransfers() external {
-        require(hasRole(DEFAULT_ADMIN_ROLE, _msgSender()), "HubbleErc20.allowTransfers.noAuth");
+        require(
+            hasRole(DEFAULT_ADMIN_ROLE, _msgSender()),
+            "HubbleErc20.allowTransfers.noAuth"
+        );
         transfersAllowed = true;
     }
 
@@ -41,9 +50,9 @@ contract RestrictedErc20 is ERC20Mintable {
         super._beforeTokenTransfer(from, to, amount);
         require(
             transfersAllowed ||
-            from == address(0) || // mints are allowed, ACLed on MINTER_ROLE or internal _mint
-            hasRole(TRANSFER_ROLE, from) ||
-            hasRole(TRANSFER_ROLE, to),
+                from == address(0) || // mints are allowed, ACLed on MINTER_ROLE or internal _mint
+                hasRole(TRANSFER_ROLE, from) ||
+                hasRole(TRANSFER_ROLE, to),
             "HubbleErc20.transfersDisabled"
         );
     }
@@ -57,7 +66,10 @@ contract RestrictedVusd is VUSD {
     constructor(address _reserveToken) VUSD(_reserveToken) {}
 
     function allowTransfers() external {
-        require(hasRole(DEFAULT_ADMIN_ROLE, _msgSender()), "HubbleErc20.allowTransfers.noAuth");
+        require(
+            hasRole(DEFAULT_ADMIN_ROLE, _msgSender()),
+            "HubbleErc20.allowTransfers.noAuth"
+        );
         transfersAllowed = true;
     }
 
@@ -69,9 +81,9 @@ contract RestrictedVusd is VUSD {
         super._beforeTokenTransfer(from, to, amount);
         require(
             transfersAllowed ||
-            from == address(0) || // mints are allowed, ACLed on MINTER_ROLE or internal _mint
-            hasRole(TRANSFER_ROLE, from) ||
-            hasRole(TRANSFER_ROLE, to),
+                from == address(0) || // mints are allowed, ACLed on MINTER_ROLE or internal _mint
+                hasRole(TRANSFER_ROLE, from) ||
+                hasRole(TRANSFER_ROLE, to),
             "RestrictedVusd.transfersDisabled"
         );
     }

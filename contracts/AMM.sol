@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
-import { SafeCast } from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
-import { Governable } from "./legos/Governable.sol";
-import { ERC20Detailed, IOracle, IRegistry, IVAMM, IAMM } from "./Interfaces.sol";
+import {Governable} from "./legos/Governable.sol";
+import {ERC20Detailed, IOracle, IRegistry, IVAMM, IAMM} from "./Interfaces.sol";
 
 contract AMM is IAMM, Governable {
     using SafeCast for uint256;
@@ -23,8 +23,8 @@ contract AMM is IAMM, Governable {
 
     // AMM config
 
-    IVAMM override public vamm;
-    address override public underlyingAsset;
+    IVAMM public override vamm;
+    address public override underlyingAsset;
     string public name;
 
     uint256 public fundingBufferPeriod;
@@ -37,13 +37,16 @@ contract AMM is IAMM, Governable {
     uint256 public longOpenInterestNotional;
     uint256 public shortOpenInterestNotional;
 
-    enum Side { LONG, SHORT }
+    enum Side {
+        LONG,
+        SHORT
+    }
     struct Position {
         int256 size;
         uint256 openNotional;
         int256 lastPremiumFraction;
     }
-    mapping(address => Position) override public positions;
+    mapping(address => Position) public override positions;
 
     struct Maker {
         uint vUSD;
@@ -54,7 +57,7 @@ contract AMM is IAMM, Governable {
         int lastPremiumFraction;
         int lastPremiumPerDtoken;
     }
-    mapping(address => Maker) override public makers;
+    mapping(address => Maker) public override makers;
 
     struct ReserveSnapshot {
         uint256 lastPrice;
@@ -64,21 +67,61 @@ contract AMM is IAMM, Governable {
     ReserveSnapshot[] public reserveSnapshots;
 
     /**
-    * @dev We do not deliberately have a Pause state. There is only a master-level pause at clearingHouse level
-    */
-    enum AMMState { Inactive, Ignition, Active }
+     * @dev We do not deliberately have a Pause state. There is only a master-level pause at clearingHouse level
+     */
+    enum AMMState {
+        Inactive,
+        Ignition,
+        Active
+    }
     AMMState public ammState;
 
     uint256[50] private __gap;
 
     // Events
 
-    event PositionChanged(address indexed trader, int256 size, uint256 openNotional, int256 realizedPnl);
-    event FundingRateUpdated(int256 premiumFraction, int256 rate, uint256 underlyingPrice, uint256 timestamp, uint256 blockNumber);
-    event FundingPaid(address indexed trader, int256 takerPosSize, int256 takerFundingPayment, int256 makerFundingPayment, int256 latestCumulativePremiumFraction, int256 latestPremiumPerDtoken);
-    event Swap(int256 baseAsset, uint256 quoteAsset, uint256 lastPrice, uint256 openInterestNotional);
-    event LiquidityAdded(address indexed maker, uint dToken, uint baseAsset, uint quoteAsset, uint timestamp);
-    event LiquidityRemoved(address indexed maker, uint dToken, uint baseAsset, uint quoteAsset, uint timestamp, int256 realizedPnl);
+    event PositionChanged(
+        address indexed trader,
+        int256 size,
+        uint256 openNotional,
+        int256 realizedPnl
+    );
+    event FundingRateUpdated(
+        int256 premiumFraction,
+        int256 rate,
+        uint256 underlyingPrice,
+        uint256 timestamp,
+        uint256 blockNumber
+    );
+    event FundingPaid(
+        address indexed trader,
+        int256 takerPosSize,
+        int256 takerFundingPayment,
+        int256 makerFundingPayment,
+        int256 latestCumulativePremiumFraction,
+        int256 latestPremiumPerDtoken
+    );
+    event Swap(
+        int256 baseAsset,
+        uint256 quoteAsset,
+        uint256 lastPrice,
+        uint256 openInterestNotional
+    );
+    event LiquidityAdded(
+        address indexed maker,
+        uint dToken,
+        uint baseAsset,
+        uint quoteAsset,
+        uint timestamp
+    );
+    event LiquidityRemoved(
+        address indexed maker,
+        uint dToken,
+        uint baseAsset,
+        uint quoteAsset,
+        uint timestamp,
+        int256 realizedPnl
+    );
 
     modifier onlyClearingHouse() {
         require(msg.sender == clearingHouse, "Only clearingHouse");
@@ -108,11 +151,15 @@ contract AMM is IAMM, Governable {
     }
 
     /**
-    * @dev baseAssetQuantity != 0 has been validated in clearingHouse._openPosition()
-    */
-    function openPosition(address trader, int256 baseAssetQuantity, uint quoteAssetLimit)
-        override
+     * @dev baseAssetQuantity != 0 has been validated in clearingHouse._openPosition()
+     */
+    function openPosition(
+        address trader,
+        int256 baseAssetQuantity,
+        uint quoteAssetLimit
+    )
         external
+        override
         onlyClearingHouse
         returns (int realizedPnl, uint quoteAsset, bool isPositionIncreased)
     {
@@ -120,19 +167,36 @@ contract AMM is IAMM, Governable {
         Position memory position = positions[trader];
         bool isNewPosition = position.size == 0 ? true : false;
         Side side = baseAssetQuantity > 0 ? Side.LONG : Side.SHORT;
-        if (isNewPosition || (position.size > 0 ? Side.LONG : Side.SHORT) == side) {
+        if (
+            isNewPosition ||
+            (position.size > 0 ? Side.LONG : Side.SHORT) == side
+        ) {
             // realizedPnl = 0;
-            quoteAsset = _increasePosition(trader, baseAssetQuantity, quoteAssetLimit);
+            quoteAsset = _increasePosition(
+                trader,
+                baseAssetQuantity,
+                quoteAssetLimit
+            );
             isPositionIncreased = true;
         } else {
-            (realizedPnl, quoteAsset, isPositionIncreased) = _openReversePosition(trader, baseAssetQuantity, quoteAssetLimit);
+            (
+                realizedPnl,
+                quoteAsset,
+                isPositionIncreased
+            ) = _openReversePosition(
+                    trader,
+                    baseAssetQuantity,
+                    quoteAssetLimit
+                );
         }
         _emitPositionChanged(trader, realizedPnl);
     }
 
-    function liquidatePosition(address trader)
-        override
+    function liquidatePosition(
+        address trader
+    )
         external
+        override
         onlyClearingHouse
         returns (int realizedPnl, uint quoteAsset)
     {
@@ -141,19 +205,24 @@ contract AMM is IAMM, Governable {
         bool isLongPosition = position.size > 0 ? true : false;
         // sending market orders can fk the trader. @todo put some safe guards around price of liquidations
         if (isLongPosition) {
-            (realizedPnl, quoteAsset) = _reducePosition(trader, -position.size, 0);
+            (realizedPnl, quoteAsset) = _reducePosition(
+                trader,
+                -position.size,
+                0
+            );
         } else {
-            (realizedPnl, quoteAsset) = _reducePosition(trader, -position.size, type(uint).max);
+            (realizedPnl, quoteAsset) = _reducePosition(
+                trader,
+                -position.size,
+                type(uint).max
+            );
         }
         _emitPositionChanged(trader, realizedPnl);
     }
 
-    function updatePosition(address trader)
-        override
-        external
-        onlyClearingHouse
-        returns(int256 fundingPayment)
-    {
+    function updatePosition(
+        address trader
+    ) external override onlyClearingHouse returns (int256 fundingPayment) {
         if (ammState != AMMState.Active) return 0;
         (
             int256 takerFundingPayment,
@@ -169,7 +238,14 @@ contract AMM is IAMM, Governable {
         maker.lastPremiumFraction = latestCumulativePremiumFraction;
         maker.lastPremiumPerDtoken = latestPremiumPerDtoken;
 
-        emit FundingPaid(trader, position.size, takerFundingPayment, makerFundingPayment, latestCumulativePremiumFraction, latestPremiumPerDtoken);
+        emit FundingPaid(
+            trader,
+            position.size,
+            takerFundingPayment,
+            makerFundingPayment,
+            latestCumulativePremiumFraction,
+            latestPremiumPerDtoken
+        );
 
         // +: trader paid, -: trader received
         fundingPayment = takerFundingPayment + makerFundingPayment;
@@ -178,43 +254,61 @@ contract AMM is IAMM, Governable {
         }
     }
 
-    function addLiquidity(address maker, uint baseAssetQuantity, uint minDToken)
-        override
-        external
-        onlyClearingHouse
-    {
+    function addLiquidity(
+        address maker,
+        uint baseAssetQuantity,
+        uint minDToken
+    ) external override onlyClearingHouse {
         require(ammState != AMMState.Inactive, "AMM.addLiquidity.amm_inactive");
         uint quoteAsset;
         uint baseAssetBal = vamm.balances(1);
         if (baseAssetBal == 0) {
-            quoteAsset = baseAssetQuantity * vamm.price_scale() / 1e30;
+            quoteAsset = (baseAssetQuantity * vamm.price_scale()) / 1e30;
         } else {
-            quoteAsset = baseAssetQuantity * vamm.balances(0) / baseAssetBal;
+            quoteAsset = (baseAssetQuantity * vamm.balances(0)) / baseAssetBal;
         }
 
-        uint _dToken = vamm.add_liquidity([quoteAsset, baseAssetQuantity], minDToken);
+        uint _dToken = vamm.add_liquidity(
+            [quoteAsset, baseAssetQuantity],
+            minDToken
+        );
 
         // updates
         Maker storage _maker = makers[maker];
-        if (_maker.dToken > 0) { // Maker only accumulates position when they had non-zero liquidity
-            _maker.pos += (posAccumulator - _maker.posAccumulator) * _maker.dToken.toInt256() / 1e18;
+        if (_maker.dToken > 0) {
+            // Maker only accumulates position when they had non-zero liquidity
+            _maker.pos +=
+                ((posAccumulator - _maker.posAccumulator) *
+                    _maker.dToken.toInt256()) /
+                1e18;
         }
         _maker.vUSD += quoteAsset;
         _maker.vAsset += baseAssetQuantity;
         _maker.dToken += _dToken;
         _maker.posAccumulator = posAccumulator;
-        emit LiquidityAdded(maker, _dToken, baseAssetQuantity, quoteAsset, _blockTimestamp());
+        emit LiquidityAdded(
+            maker,
+            _dToken,
+            baseAssetQuantity,
+            quoteAsset,
+            _blockTimestamp()
+        );
     }
 
-    function removeLiquidity(address maker, uint amount, uint minQuote, uint minBase)
-        override
+    function removeLiquidity(
+        address maker,
+        uint amount,
+        uint minQuote,
+        uint minBase
+    )
         external
+        override
         onlyClearingHouse
         returns (int256 /* realizedPnl */, uint /* quoteAsset */)
     {
         Maker memory _maker = makers[maker];
         if (_maker.dToken == 0) {
-            return (0,0);
+            return (0, 0);
         }
 
         Position memory _taker = positions[maker];
@@ -225,14 +319,17 @@ contract AMM is IAMM, Governable {
             int256 feeAdjustedPnl,
             uint[2] memory dBalances
         ) = vamm.remove_liquidity(
-            amount,
-            [minQuote /* minimum QuoteAsset amount */, minBase /* minimum BaseAsset amount */],
-            _maker.vUSD,
-            _maker.vAsset,
-            _maker.dToken,
-            _taker.size,
-            _taker.openNotional
-        );
+                amount,
+                [
+                    minQuote /* minimum QuoteAsset amount */,
+                    minBase
+                 /* minimum BaseAsset amount */],
+                _maker.vUSD,
+                _maker.vAsset,
+                _maker.dToken,
+                _taker.size,
+                _taker.openNotional
+            );
 
         {
             // update maker info
@@ -246,9 +343,13 @@ contract AMM is IAMM, Governable {
                 __maker.dToken = 0;
             } else {
                 // muitiply by diff because a taker position will also be opened while removing liquidity and its funding payment is calculated seperately
-                __maker.pos = _maker.pos + (posAccumulator - _maker.posAccumulator) * diff.toInt256() / 1e18;
-                __maker.vAsset = _maker.vAsset * diff / _maker.dToken;
-                __maker.vUSD = _maker.vUSD * diff / _maker.dToken;
+                __maker.pos =
+                    _maker.pos +
+                    ((posAccumulator - _maker.posAccumulator) *
+                        diff.toInt256()) /
+                    1e18;
+                __maker.vAsset = (_maker.vAsset * diff) / _maker.dToken;
+                __maker.vUSD = (_maker.vUSD * diff) / _maker.dToken;
                 __maker.dToken = diff;
             }
             __maker.posAccumulator = posAccumulator;
@@ -259,9 +360,17 @@ contract AMM is IAMM, Governable {
             if (makerPosition != 0) {
                 // translate impermanent position to a permanent one
                 Position storage position = positions[maker];
-                if (makerPosition * position.size < 0) { // reducing or reversing position
-                    uint newNotional = getCloseQuote(position.size + makerPosition);
-                    int256 reducePositionPnl = _getPnlWhileReducingPosition(position.size, position.openNotional, makerPosition, newNotional);
+                if (makerPosition * position.size < 0) {
+                    // reducing or reversing position
+                    uint newNotional = getCloseQuote(
+                        position.size + makerPosition
+                    );
+                    int256 reducePositionPnl = _getPnlWhileReducingPosition(
+                        position.size,
+                        position.openNotional,
+                        makerPosition,
+                        newNotional
+                    );
                     realizedPnl += reducePositionPnl;
                 }
                 position.openNotional = totalOpenNotional;
@@ -276,11 +385,16 @@ contract AMM is IAMM, Governable {
             }
         }
 
-        emit LiquidityRemoved(maker, amount, dBalances[1] /** baseAsset */,
-            dBalances[0] /** quoteAsset */, _blockTimestamp(), realizedPnl);
+        emit LiquidityRemoved(
+            maker,
+            amount,
+            dBalances[1] /** baseAsset */,
+            dBalances[0] /** quoteAsset */,
+            _blockTimestamp(),
+            realizedPnl
+        );
         return (realizedPnl, dBalances[0]);
     }
-
 
     function getOpenNotionalWhileReducingPosition(
         int256 positionSize,
@@ -288,50 +402,57 @@ contract AMM is IAMM, Governable {
         int256 unrealizedPnl,
         int256 baseAssetQuantity
     )
-        override
         public
         pure
-        returns(uint256 remainOpenNotional, int realizedPnl)
+        override
+        returns (uint256 remainOpenNotional, int realizedPnl)
     {
-        require(abs(positionSize) >= abs(baseAssetQuantity), "AMM.ONLY_REDUCE_POS");
+        require(
+            abs(positionSize) >= abs(baseAssetQuantity),
+            "AMM.ONLY_REDUCE_POS"
+        );
         bool isLongPosition = positionSize > 0 ? true : false;
 
-        realizedPnl = unrealizedPnl * abs(baseAssetQuantity) / abs(positionSize);
+        realizedPnl =
+            (unrealizedPnl * abs(baseAssetQuantity)) /
+            abs(positionSize);
         int256 unrealizedPnlAfter = unrealizedPnl - realizedPnl;
 
         /**
-        * We need to determine the openNotional value of the reduced position now.
-        * We know notionalPosition and unrealizedPnlAfter (unrealizedPnl times the ratio of open position)
-        * notionalPosition = notionalPosition - quoteAsset (exchangedQuoteAssetAmount)
-        * calculate openNotional (it's different depends on long or short side)
-        * long: unrealizedPnl = notionalPosition - openNotional => openNotional = notionalPosition - unrealizedPnl
-        * short: unrealizedPnl = openNotional - notionalPosition => openNotional = notionalPosition + unrealizedPnl
-        */
+         * We need to determine the openNotional value of the reduced position now.
+         * We know notionalPosition and unrealizedPnlAfter (unrealizedPnl times the ratio of open position)
+         * notionalPosition = notionalPosition - quoteAsset (exchangedQuoteAssetAmount)
+         * calculate openNotional (it's different depends on long or short side)
+         * long: unrealizedPnl = notionalPosition - openNotional => openNotional = notionalPosition - unrealizedPnl
+         * short: unrealizedPnl = openNotional - notionalPosition => openNotional = notionalPosition + unrealizedPnl
+         */
         if (isLongPosition) {
             /**
-            * Let baseAssetQuantity = Q, position.size = size, by definition of _reducePosition, abs(size) >= abs(Q)
-            * quoteAsset = notionalPosition * Q / size
-            * unrealizedPnlAfter = unrealizedPnl - realizedPnl = unrealizedPnl - unrealizedPnl * Q / size
-            * remainOpenNotional = notionalPosition - notionalPosition * Q / size - unrealizedPnl + unrealizedPnl * Q / size
-            * => remainOpenNotional = notionalPosition(size-Q)/size - unrealizedPnl(size-Q)/size
-            * => remainOpenNotional = (notionalPosition - unrealizedPnl) * (size-Q)/size
-            * Since notionalPosition includes the PnL component, notionalPosition >= unrealizedPnl and size >= Q
-            * Hence remainOpenNotional >= 0
-            */
-            remainOpenNotional = (newNotionalPosition.toInt256() - unrealizedPnlAfter).toUint256();  // will assert that remainOpenNotional >= 0
+             * Let baseAssetQuantity = Q, position.size = size, by definition of _reducePosition, abs(size) >= abs(Q)
+             * quoteAsset = notionalPosition * Q / size
+             * unrealizedPnlAfter = unrealizedPnl - realizedPnl = unrealizedPnl - unrealizedPnl * Q / size
+             * remainOpenNotional = notionalPosition - notionalPosition * Q / size - unrealizedPnl + unrealizedPnl * Q / size
+             * => remainOpenNotional = notionalPosition(size-Q)/size - unrealizedPnl(size-Q)/size
+             * => remainOpenNotional = (notionalPosition - unrealizedPnl) * (size-Q)/size
+             * Since notionalPosition includes the PnL component, notionalPosition >= unrealizedPnl and size >= Q
+             * Hence remainOpenNotional >= 0
+             */
+            remainOpenNotional = (newNotionalPosition.toInt256() -
+                unrealizedPnlAfter).toUint256(); // will assert that remainOpenNotional >= 0
         } else {
             /**
-            * Let baseAssetQuantity = Q, position.size = size, by definition of _reducePosition, abs(size) >= abs(Q)
-            * quoteAsset = notionalPosition * Q / size
-            * unrealizedPnlAfter = unrealizedPnl - realizedPnl = unrealizedPnl - unrealizedPnl * Q / size
-            * remainOpenNotional = notionalPosition - notionalPosition * Q / size + unrealizedPnl - unrealizedPnl * Q / size
-            * => remainOpenNotional = notionalPosition(size-Q)/size + unrealizedPnl(size-Q)/size
-            * => remainOpenNotional = (notionalPosition + unrealizedPnl) * (size-Q)/size
-            * => In AMM.sol, unrealizedPnl = position.openNotional - notionalPosition
-            * => notionalPosition + unrealizedPnl >= 0
-            * Hence remainOpenNotional >= 0
-            */
-            remainOpenNotional = (newNotionalPosition.toInt256() + unrealizedPnlAfter).toUint256();  // will assert that remainOpenNotional >= 0
+             * Let baseAssetQuantity = Q, position.size = size, by definition of _reducePosition, abs(size) >= abs(Q)
+             * quoteAsset = notionalPosition * Q / size
+             * unrealizedPnlAfter = unrealizedPnl - realizedPnl = unrealizedPnl - unrealizedPnl * Q / size
+             * remainOpenNotional = notionalPosition - notionalPosition * Q / size + unrealizedPnl - unrealizedPnl * Q / size
+             * => remainOpenNotional = notionalPosition(size-Q)/size + unrealizedPnl(size-Q)/size
+             * => remainOpenNotional = (notionalPosition + unrealizedPnl) * (size-Q)/size
+             * => In AMM.sol, unrealizedPnl = position.openNotional - notionalPosition
+             * => notionalPosition + unrealizedPnl >= 0
+             * Hence remainOpenNotional >= 0
+             */
+            remainOpenNotional = (newNotionalPosition.toInt256() +
+                unrealizedPnlAfter).toUint256(); // will assert that remainOpenNotional >= 0
         }
     }
 
@@ -339,13 +460,12 @@ contract AMM is IAMM, Governable {
      * @notice update funding rate
      * @dev only allow to update while reaching `nextFundingTime`
      */
-    function settleFunding()
-        override
-        external
-        onlyClearingHouse
-    {
+    function settleFunding() external override onlyClearingHouse {
         if (ammState != AMMState.Active) return;
-        require(_blockTimestamp() >= nextFundingTime, "settle funding too early");
+        require(
+            _blockTimestamp() >= nextFundingTime,
+            "settle funding too early"
+        );
 
         // premium = twapMarketPrice - twapIndexPrice
         // timeFraction = fundingPeriod(1 hour) / 1 day
@@ -367,10 +487,12 @@ contract AMM is IAMM, Governable {
 
         // Updates for next funding event
         // in order to prevent multiple funding settlement during very short time after network congestion
-        uint256 minNextValidFundingTime = _blockTimestamp() + fundingBufferPeriod;
+        uint256 minNextValidFundingTime = _blockTimestamp() +
+            fundingBufferPeriod;
 
         // floor((nextFundingTime + fundingPeriod) / 3600) * 3600
-        uint256 nextFundingTimeOnHourStart = ((nextFundingTime + fundingPeriod) / 1 hours) * 1 hours;
+        uint256 nextFundingTimeOnHourStart = ((nextFundingTime +
+            fundingPeriod) / 1 hours) * 1 hours;
 
         // max(nextFundingTimeOnHourStart, minNextValidFundingTime)
         nextFundingTime = nextFundingTimeOnHourStart > minNextValidFundingTime
@@ -384,37 +506,52 @@ contract AMM is IAMM, Governable {
         return reserveSnapshots.length;
     }
 
-    function getUnderlyingTwapPrice(uint256 _intervalInSeconds) public view returns (int256) {
-        return oracle.getUnderlyingTwapPrice(underlyingAsset, _intervalInSeconds);
+    function getUnderlyingTwapPrice(
+        uint256 _intervalInSeconds
+    ) public view returns (int256) {
+        return
+            oracle.getUnderlyingTwapPrice(underlyingAsset, _intervalInSeconds);
     }
 
-    function getTwapPrice(uint256 _intervalInSeconds) public view returns (int256) {
+    function getTwapPrice(
+        uint256 _intervalInSeconds
+    ) public view returns (int256) {
         return int256(_calcTwap(_intervalInSeconds));
     }
 
-    function getNotionalPositionAndUnrealizedPnl(address trader)
-        override
+    function getNotionalPositionAndUnrealizedPnl(
+        address trader
+    )
         external
         view
-        returns(uint256 notionalPosition, int256 unrealizedPnl, int256 size, uint256 openNotional)
+        override
+        returns (
+            uint256 notionalPosition,
+            int256 unrealizedPnl,
+            int256 size,
+            uint256 openNotional
+        )
     {
         Position memory _taker = positions[trader];
         Maker memory _maker = makers[trader];
 
-        (notionalPosition, size, unrealizedPnl, openNotional) = vamm.get_notional(
-            _maker.dToken,
-            _maker.vUSD,
-            _maker.vAsset,
-            _taker.size,
-            _taker.openNotional
-        );
+        (notionalPosition, size, unrealizedPnl, openNotional) = vamm
+            .get_notional(
+                _maker.dToken,
+                _maker.vUSD,
+                _maker.vAsset,
+                _taker.size,
+                _taker.openNotional
+            );
     }
 
-    function getPendingFundingPayment(address trader)
-        override
+    function getPendingFundingPayment(
+        address trader
+    )
         public
         view
-        returns(
+        override
+        returns (
             int256 takerFundingPayment,
             int256 makerFundingPayment,
             int256 latestCumulativePremiumFraction,
@@ -424,9 +561,10 @@ contract AMM is IAMM, Governable {
         latestCumulativePremiumFraction = cumulativePremiumFraction;
         Position memory taker = positions[trader];
 
-        takerFundingPayment = (latestCumulativePremiumFraction - taker.lastPremiumFraction)
-            * taker.size
-            / BASE_PRECISION;
+        takerFundingPayment =
+            ((latestCumulativePremiumFraction - taker.lastPremiumFraction) *
+                taker.size) /
+            BASE_PRECISION;
 
         // Maker funding payment
         latestPremiumPerDtoken = cumulativePremiumPerDtoken;
@@ -434,19 +572,23 @@ contract AMM is IAMM, Governable {
         Maker memory maker = makers[trader];
         int256 dToken = maker.dToken.toInt256();
         if (dToken > 0) {
-            int256 cpf = latestCumulativePremiumFraction - maker.lastPremiumFraction;
-            makerFundingPayment = (
-                maker.pos * cpf +
-                (
-                    latestPremiumPerDtoken
-                    - maker.lastPremiumPerDtoken
-                    - maker.posAccumulator * cpf / BASE_PRECISION
-                ) * dToken
-            ) / BASE_PRECISION;
+            int256 cpf = latestCumulativePremiumFraction -
+                maker.lastPremiumFraction;
+            makerFundingPayment =
+                (maker.pos *
+                    cpf +
+                    (latestPremiumPerDtoken -
+                        maker.lastPremiumPerDtoken -
+                        (maker.posAccumulator * cpf) /
+                        BASE_PRECISION) *
+                    dToken) /
+                BASE_PRECISION;
         }
     }
 
-    function getCloseQuote(int256 baseAssetQuantity) override public view returns(uint256 quoteAssetQuantity) {
+    function getCloseQuote(
+        int256 baseAssetQuantity
+    ) public view override returns (uint256 quoteAssetQuantity) {
         if (baseAssetQuantity > 0) {
             return vamm.get_dy(1, 0, baseAssetQuantity.toUint256());
         } else if (baseAssetQuantity < 0) {
@@ -455,18 +597,37 @@ contract AMM is IAMM, Governable {
         return 0;
     }
 
-    function getTakerNotionalPositionAndUnrealizedPnl(address trader) override public view returns(uint takerNotionalPosition, int256 unrealizedPnl) {
+    function getTakerNotionalPositionAndUnrealizedPnl(
+        address trader
+    )
+        public
+        view
+        override
+        returns (uint takerNotionalPosition, int256 unrealizedPnl)
+    {
         Position memory position = positions[trader];
         if (position.size > 0) {
-            takerNotionalPosition = vamm.get_dy(1, 0, position.size.toUint256());
-            unrealizedPnl = takerNotionalPosition.toInt256() - position.openNotional.toInt256();
+            takerNotionalPosition = vamm.get_dy(
+                1,
+                0,
+                position.size.toUint256()
+            );
+            unrealizedPnl =
+                takerNotionalPosition.toInt256() -
+                position.openNotional.toInt256();
         } else if (position.size < 0) {
-            takerNotionalPosition = vamm.get_dx(0, 1, (-position.size).toUint256());
-            unrealizedPnl = position.openNotional.toInt256() - takerNotionalPosition.toInt256();
+            takerNotionalPosition = vamm.get_dx(
+                0,
+                1,
+                (-position.size).toUint256()
+            );
+            unrealizedPnl =
+                position.openNotional.toInt256() -
+                takerNotionalPosition.toInt256();
         }
     }
 
-    function lastPrice() external view returns(uint256) {
+    function lastPrice() external view returns (uint256) {
         return vamm.last_prices() / 1e12;
     }
 
@@ -483,7 +644,10 @@ contract AMM is IAMM, Governable {
     * @return quoteAssetQuantity quote asset utilised. quoteAssetQuantity / baseAssetQuantity was the average rate.
       quoteAssetQuantity <= max_dx
     */
-    function _long(int256 baseAssetQuantity, uint max_dx) internal returns (uint256 quoteAssetQuantity) {
+    function _long(
+        int256 baseAssetQuantity,
+        uint max_dx
+    ) internal returns (uint256 quoteAssetQuantity) {
         require(baseAssetQuantity > 0, "VAMM._long: baseAssetQuantity is <= 0");
 
         uint _lastPrice;
@@ -496,8 +660,15 @@ contract AMM is IAMM, Governable {
 
         _addReserveSnapshot(_lastPrice);
         // since maker position will be opposite of the trade
-        posAccumulator -= baseAssetQuantity * 1e18 / vamm.totalSupply().toInt256();
-        emit Swap(baseAssetQuantity, quoteAssetQuantity, _lastPrice, openInterestNotional());
+        posAccumulator -=
+            (baseAssetQuantity * 1e18) /
+            vamm.totalSupply().toInt256();
+        emit Swap(
+            baseAssetQuantity,
+            quoteAssetQuantity,
+            _lastPrice,
+            openInterestNotional()
+        );
     }
 
     /**
@@ -507,8 +678,14 @@ contract AMM is IAMM, Governable {
     * @return quoteAssetQuantity quote asset utilised. quoteAssetQuantity / baseAssetQuantity was the average short rate.
       quoteAssetQuantity >= min_dy.
     */
-    function _short(int256 baseAssetQuantity, uint min_dy) internal returns (uint256 quoteAssetQuantity) {
-        require(baseAssetQuantity < 0, "VAMM._short: baseAssetQuantity is >= 0");
+    function _short(
+        int256 baseAssetQuantity,
+        uint min_dy
+    ) internal returns (uint256 quoteAssetQuantity) {
+        require(
+            baseAssetQuantity < 0,
+            "VAMM._short: baseAssetQuantity is >= 0"
+        );
 
         uint _lastPrice;
         (quoteAssetQuantity, _lastPrice) = vamm.exchange(
@@ -520,13 +697,25 @@ contract AMM is IAMM, Governable {
 
         _addReserveSnapshot(_lastPrice);
         // since maker position will be opposite of the trade
-        posAccumulator -= baseAssetQuantity * 1e18 / vamm.totalSupply().toInt256();
-        emit Swap(baseAssetQuantity, quoteAssetQuantity, _lastPrice, openInterestNotional());
+        posAccumulator -=
+            (baseAssetQuantity * 1e18) /
+            vamm.totalSupply().toInt256();
+        emit Swap(
+            baseAssetQuantity,
+            quoteAssetQuantity,
+            _lastPrice,
+            openInterestNotional()
+        );
     }
 
     function _emitPositionChanged(address trader, int256 realizedPnl) internal {
         Position memory position = positions[trader];
-        emit PositionChanged(trader, position.size, position.openNotional, realizedPnl);
+        emit PositionChanged(
+            trader,
+            position.size,
+            position.openNotional,
+            realizedPnl
+        );
     }
 
     // @dev check takerPosition != 0 before calling
@@ -547,33 +736,58 @@ contract AMM is IAMM, Governable {
          */
 
         uint totalPosition = abs(makerPosition + takerPosition).toUint256();
-        if (abs(takerPosition) > abs(makerPosition)) { // taker position side remains same
-            uint reducedOpenNotional = takerOpenNotional * abs(makerPosition).toUint256() / abs(takerPosition).toUint256();
-            uint makerNotional = newNotional * abs(makerPosition).toUint256() / totalPosition;
-            pnlToBeRealized = _getPnlToBeRealized(takerPosition, makerNotional, reducedOpenNotional);
-        } else { // taker position side changes
-            // @todo handle case when totalPosition = 0
-            uint closedPositionNotional = newNotional * abs(takerPosition).toUint256() / totalPosition;
-            pnlToBeRealized = _getPnlToBeRealized(takerPosition, closedPositionNotional, takerOpenNotional);
-        }
-    }
-
-    function _getPnlToBeRealized(int256 takerPosition, uint notionalPosition, uint openNotional) internal pure returns (int256 pnlToBeRealized) {
-        if (takerPosition > 0) {
-            pnlToBeRealized = notionalPosition.toInt256() - openNotional.toInt256();
+        if (abs(takerPosition) > abs(makerPosition)) {
+            // taker position side remains same
+            uint reducedOpenNotional = (takerOpenNotional *
+                abs(makerPosition).toUint256()) /
+                abs(takerPosition).toUint256();
+            uint makerNotional = (newNotional *
+                abs(makerPosition).toUint256()) / totalPosition;
+            pnlToBeRealized = _getPnlToBeRealized(
+                takerPosition,
+                makerNotional,
+                reducedOpenNotional
+            );
         } else {
-            pnlToBeRealized = openNotional.toInt256() - notionalPosition.toInt256();
+            // taker position side changes
+            // @todo handle case when totalPosition = 0
+            uint closedPositionNotional = (newNotional *
+                abs(takerPosition).toUint256()) / totalPosition;
+            pnlToBeRealized = _getPnlToBeRealized(
+                takerPosition,
+                closedPositionNotional,
+                takerOpenNotional
+            );
         }
     }
 
-    function _increasePosition(address trader, int256 baseAssetQuantity, uint quoteAssetLimit)
-        internal
-        returns(uint quoteAsset)
-    {
-        if (baseAssetQuantity > 0) { // Long - purchase baseAssetQuantity
+    function _getPnlToBeRealized(
+        int256 takerPosition,
+        uint notionalPosition,
+        uint openNotional
+    ) internal pure returns (int256 pnlToBeRealized) {
+        if (takerPosition > 0) {
+            pnlToBeRealized =
+                notionalPosition.toInt256() -
+                openNotional.toInt256();
+        } else {
+            pnlToBeRealized =
+                openNotional.toInt256() -
+                notionalPosition.toInt256();
+        }
+    }
+
+    function _increasePosition(
+        address trader,
+        int256 baseAssetQuantity,
+        uint quoteAssetLimit
+    ) internal returns (uint quoteAsset) {
+        if (baseAssetQuantity > 0) {
+            // Long - purchase baseAssetQuantity
             longOpenInterestNotional += baseAssetQuantity.toUint256();
             quoteAsset = _long(baseAssetQuantity, quoteAssetLimit);
-        } else { // Short - sell baseAssetQuantity
+        } else {
+            // Short - sell baseAssetQuantity
             shortOpenInterestNotional += (-baseAssetQuantity).toUint256();
             quoteAsset = _short(baseAssetQuantity, quoteAssetLimit);
         }
@@ -581,34 +795,55 @@ contract AMM is IAMM, Governable {
         positions[trader].openNotional += quoteAsset;
     }
 
-    function _openReversePosition(address trader, int256 baseAssetQuantity, uint quoteAssetLimit)
+    function _openReversePosition(
+        address trader,
+        int256 baseAssetQuantity,
+        uint quoteAssetLimit
+    )
         internal
         returns (int realizedPnl, uint quoteAsset, bool isPositionIncreased)
     {
         Position memory position = positions[trader];
         if (abs(position.size) >= abs(baseAssetQuantity)) {
-            (realizedPnl, quoteAsset) = _reducePosition(trader, baseAssetQuantity, quoteAssetLimit);
+            (realizedPnl, quoteAsset) = _reducePosition(
+                trader,
+                baseAssetQuantity,
+                quoteAssetLimit
+            );
         } else {
-            uint closedRatio = (quoteAssetLimit * abs(position.size).toUint256()) / abs(baseAssetQuantity).toUint256();
-            (realizedPnl, quoteAsset) = _reducePosition(trader, -position.size, closedRatio);
+            uint closedRatio = (quoteAssetLimit *
+                abs(position.size).toUint256()) /
+                abs(baseAssetQuantity).toUint256();
+            (realizedPnl, quoteAsset) = _reducePosition(
+                trader,
+                -position.size,
+                closedRatio
+            );
 
             // this is required because the user might pass a very less value (slippage-prone) while shorting
             if (quoteAssetLimit >= quoteAsset) {
                 quoteAssetLimit -= quoteAsset;
             }
-            quoteAsset += _increasePosition(trader, baseAssetQuantity + position.size, quoteAssetLimit);
+            quoteAsset += _increasePosition(
+                trader,
+                baseAssetQuantity + position.size,
+                quoteAssetLimit
+            );
             isPositionIncreased = true;
         }
     }
 
     /**
-    * @dev validate that baseAssetQuantity <= position.size should be performed before the call to _reducePosition
-    */
-    function _reducePosition(address trader, int256 baseAssetQuantity, uint quoteAssetLimit)
-        internal
-        returns (int realizedPnl, uint256 quoteAsset)
-    {
-        (, int256 unrealizedPnl) = getTakerNotionalPositionAndUnrealizedPnl(trader);
+     * @dev validate that baseAssetQuantity <= position.size should be performed before the call to _reducePosition
+     */
+    function _reducePosition(
+        address trader,
+        int256 baseAssetQuantity,
+        uint quoteAssetLimit
+    ) internal returns (int realizedPnl, uint256 quoteAsset) {
+        (, int256 unrealizedPnl) = getTakerNotionalPositionAndUnrealizedPnl(
+            trader
+        );
 
         Position storage position = positions[trader]; // storage because there are updates at the end
         bool isLongPosition = position.size > 0 ? true : false;
@@ -620,14 +855,22 @@ contract AMM is IAMM, Governable {
             shortOpenInterestNotional -= baseAssetQuantity.toUint256();
             quoteAsset = _long(baseAssetQuantity, quoteAssetLimit);
         }
-        uint256 notionalPosition = getCloseQuote(position.size + baseAssetQuantity);
-        (position.openNotional, realizedPnl) = getOpenNotionalWhileReducingPosition(position.size, notionalPosition, unrealizedPnl, baseAssetQuantity);
+        uint256 notionalPosition = getCloseQuote(
+            position.size + baseAssetQuantity
+        );
+        (
+            position.openNotional,
+            realizedPnl
+        ) = getOpenNotionalWhileReducingPosition(
+            position.size,
+            notionalPosition,
+            unrealizedPnl,
+            baseAssetQuantity
+        );
         position.size += baseAssetQuantity;
     }
 
-    function _addReserveSnapshot(uint256 price)
-        internal
-    {
+    function _addReserveSnapshot(uint256 price) internal {
         uint256 currentBlock = block.number;
         uint256 blockTimestamp = _blockTimestamp();
 
@@ -638,7 +881,9 @@ contract AMM is IAMM, Governable {
             return;
         }
 
-        ReserveSnapshot storage latestSnapshot = reserveSnapshots[reserveSnapshots.length - 1];
+        ReserveSnapshot storage latestSnapshot = reserveSnapshots[
+            reserveSnapshots.length - 1
+        ];
         // update values in snapshot if in the same block
         if (currentBlock == latestSnapshot.blockNumber) {
             latestSnapshot.lastPrice = price;
@@ -653,11 +898,9 @@ contract AMM is IAMM, Governable {
         return block.timestamp;
     }
 
-    function _calcTwap(uint256 _intervalInSeconds)
-        internal
-        view
-        returns (uint256)
-    {
+    function _calcTwap(
+        uint256 _intervalInSeconds
+    ) internal view returns (uint256) {
         uint256 snapshotIndex = reserveSnapshots.length - 1;
         uint256 currentPrice = reserveSnapshots[snapshotIndex].lastPrice;
         if (_intervalInSeconds == 0) {
@@ -665,10 +908,15 @@ contract AMM is IAMM, Governable {
         }
 
         uint256 baseTimestamp = _blockTimestamp() - _intervalInSeconds;
-        ReserveSnapshot memory currentSnapshot = reserveSnapshots[snapshotIndex];
+        ReserveSnapshot memory currentSnapshot = reserveSnapshots[
+            snapshotIndex
+        ];
         // return the latest snapshot price directly
         // if only one snapshot or the timestamp of latest snapshot is earlier than asking for
-        if (reserveSnapshots.length == 1 || currentSnapshot.timestamp <= baseTimestamp) {
+        if (
+            reserveSnapshots.length == 1 ||
+            currentSnapshot.timestamp <= baseTimestamp
+        ) {
             return currentPrice;
         }
 
@@ -691,11 +939,14 @@ contract AMM is IAMM, Governable {
                 // now is 1000, _interval is 100, then target timestamp is 900. If timestamp of current round is 970,
                 // and timestamp of NEXT round is 880, then the weighted time period will be (970 - 900) = 70,
                 // instead of (970 - 880)
-                weightedPrice = weightedPrice + (currentPrice * (previousTimestamp - baseTimestamp));
+                weightedPrice =
+                    weightedPrice +
+                    (currentPrice * (previousTimestamp - baseTimestamp));
                 break;
             }
 
-            uint256 timeFraction = previousTimestamp - currentSnapshot.timestamp;
+            uint256 timeFraction = previousTimestamp -
+                currentSnapshot.timestamp;
             weightedPrice = weightedPrice + (currentPrice * timeFraction);
             period = period + timeFraction;
             previousTimestamp = currentSnapshot.timestamp;
@@ -707,8 +958,14 @@ contract AMM is IAMM, Governable {
         int256 _premiumFraction,
         int256 _underlyingPrice
     ) internal {
-        fundingRate = _premiumFraction * 1e6 / _underlyingPrice;
-        emit FundingRateUpdated(_premiumFraction, fundingRate, _underlyingPrice.toUint256(), _blockTimestamp(), block.number);
+        fundingRate = (_premiumFraction * 1e6) / _underlyingPrice;
+        emit FundingRateUpdated(
+            _premiumFraction,
+            fundingRate,
+            _underlyingPrice.toUint256(),
+            _blockTimestamp(),
+            block.number
+        );
     }
 
     // Pure
@@ -723,7 +980,9 @@ contract AMM is IAMM, Governable {
         require(ammState != _state, "AMM.setAmmState.sameState");
         ammState = _state;
         if (_state == AMMState.Active) {
-            nextFundingTime = ((_blockTimestamp() + fundingPeriod) / 1 hours) * 1 hours;
+            nextFundingTime =
+                ((_blockTimestamp() + fundingPeriod) / 1 hours) *
+                1 hours;
         }
     }
 
@@ -733,7 +992,9 @@ contract AMM is IAMM, Governable {
         oracle = IOracle(registry.oracle());
     }
 
-    function setFundingBufferPeriod(uint _fundingBufferPeriod) external onlyGovernance {
+    function setFundingBufferPeriod(
+        uint _fundingBufferPeriod
+    ) external onlyGovernance {
         fundingBufferPeriod = _fundingBufferPeriod;
     }
 }

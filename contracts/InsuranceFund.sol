@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-pragma solidity 0.8.9;
+pragma solidity ^0.8.9;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import { Math } from "@openzeppelin/contracts/utils/math/Math.sol";
-import { ERC20Upgradeable } from "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {
+    SafeERC20
+} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {
+    ERC20Upgradeable
+} from "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol";
 
-import { VanillaGovernable } from "./legos/Governable.sol";
-import { IRegistry } from "./Interfaces.sol";
+import {VanillaGovernable} from "./legos/Governable.sol";
+import {IRegistry} from "./Interfaces.sol";
 
 contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
     using SafeERC20 for IERC20;
@@ -43,7 +47,8 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
 
         uint _pool = balance();
         uint _totalSupply = totalSupply();
-        if (_totalSupply == 0 && _pool > 0) { // trading fee accumulated while there were no IF LPs
+        if (_totalSupply == 0 && _pool > 0) {
+            // trading fee accumulated while there were no IF LPs
             vusd.safeTransfer(governance, _pool);
             _pool = 0;
         }
@@ -53,7 +58,7 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
         if (_pool == 0) {
             shares = _amount;
         } else {
-            shares = _amount * _totalSupply / _pool;
+            shares = (_amount * _totalSupply) / _pool;
         }
         _mint(msg.sender, shares);
         emit FundsAdded(msg.sender, _amount, block.timestamp);
@@ -62,7 +67,7 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
     function withdraw(uint _shares) external {
         settlePendingObligation();
         require(pendingObligation == 0, "IF.withdraw.pending_obligations");
-        uint amount = balance() * _shares / totalSupply();
+        uint amount = (balance() * _shares) / totalSupply();
         _burn(msg.sender, _shares);
         vusd.safeTransfer(msg.sender, amount);
         emit FundsWithdrawn(msg.sender, amount, block.timestamp);
@@ -76,7 +81,10 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
 
     function settlePendingObligation() public {
         if (pendingObligation > 0) {
-            uint toTransfer = Math.min(vusd.balanceOf(address(this)), pendingObligation);
+            uint toTransfer = Math.min(
+                vusd.balanceOf(address(this)),
+                pendingObligation
+            );
             if (toTransfer > 0) {
                 pendingObligation -= toTransfer;
                 vusd.safeTransfer(marginAccount, toTransfer);
@@ -89,8 +97,8 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
     /* ****************** */
 
     /**
-    * @notice Just a vanity function
-    */
+     * @notice Just a vanity function
+     */
     function pricePerShare() external view returns (uint) {
         uint _totalSupply = totalSupply();
         uint _balance = balance();
@@ -98,7 +106,7 @@ contract InsuranceFund is VanillaGovernable, ERC20Upgradeable {
         if (_totalSupply == 0 || _balance == 0) {
             return PRECISION;
         }
-        return _balance * PRECISION / _totalSupply;
+        return (_balance * PRECISION) / _totalSupply;
     }
 
     function balance() public view returns (uint) {
