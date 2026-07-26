@@ -1,0 +1,34 @@
+//SPDX-License-Identifier: MIT
+pragma solidity ^0.8.9;
+
+import {VUSD} from "../contracts/VUSD.sol";
+import {DeployScript} from "../script/DeployVUSD.s.sol";
+import {Test} from "forge-std/Test.sol";
+
+contract TestVUSD is Test {
+    /*//////////////////////////////////////////////////////////////
+                             STATE VARIABLE
+    //////////////////////////////////////////////////////////////*/
+
+    VUSD vusd;
+    DeployScrip deploy;
+    address spdier = makeAddr("spdier");
+    uint256 constant INITIAL_AMOUNT = 1e18; //1 ehter
+
+    /*//////////////////////////////////////////////////////////////
+                          FUNDAMENTAL FUNCTION
+    //////////////////////////////////////////////////////////////*/
+    function setUp() public {
+        deploy = new DeployScript();
+        vusd = deploy.run();
+    }
+
+    /*test function
+    1. init
+    2. mintWithReverse
+    3. withdraw
+    4. processWithdrawals
+    5. decimals
+    6. setMaxWithdrawalProcesses
+    */
+}

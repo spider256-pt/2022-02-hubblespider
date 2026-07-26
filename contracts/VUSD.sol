@@ -2,11 +2,15 @@
 
 pragma solidity 0.8.9;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import { ERC20PresetMinterPauserUpgradeable } from "@openzeppelin/contracts-upgradeable/token/ERC20/presets/ERC20PresetMinterPauserUpgradeable.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {
+    SafeERC20
+} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {
+    ERC20PresetMinterPauserUpgradeable
+} from "@openzeppelin/contracts-upgradeable/token/ERC20/presets/ERC20PresetMinterPauserUpgradeable.sol";
 
-import { VanillaGovernable } from "./legos/Governable.sol";
+import {VanillaGovernable} from "./legos/Governable.sol";
 
 contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
     using SafeERC20 for IERC20;
@@ -52,9 +56,14 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
 
     function processWithdrawals() external {
         uint reserve = reserveToken.balanceOf(address(this));
-        require(reserve >= withdrawals[start].amount, 'Cannot process withdrawals at this time: Not enough balance');
+        require(
+            reserve >= withdrawals[start].amount,
+            "Cannot process withdrawals at this time: Not enough balance"
+        );
         uint i = start;
-        while (i < withdrawals.length && (i - start) <= maxWithdrawalProcesses) {
+        while (
+            i < withdrawals.length && (i - start) <= maxWithdrawalProcesses
+        ) {
             Withdrawal memory withdrawal = withdrawals[i];
             if (reserve < withdrawal.amount) {
                 break;
@@ -70,7 +79,9 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
         return 6;
     }
 
-    function setMaxWithdrawalProcesses(uint _maxWithdrawalProcesses) external onlyGovernance {
+    function setMaxWithdrawalProcesses(
+        uint _maxWithdrawalProcesses
+    ) external onlyGovernance {
         maxWithdrawalProcesses = _maxWithdrawalProcesses;
     }
 }

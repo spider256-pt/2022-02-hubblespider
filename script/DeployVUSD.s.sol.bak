@@ -1,0 +1,15 @@
+//SPDX-License-Identifier: MIT
+
+pragma solidity ^0.8.9;
+
+import {Script} from "forge-std/Script.sol";
+import {VUSD} from "../contracts/VUSD.sol";
+
+contract DeployScript is Script {
+    function run() external returns (VUSD vusd) {
+        vm.startBroadcast();
+        vusd = new VUSD(address(_token));
+        vm.stopBroadcast();
+        return vusd;
+    }
+}
