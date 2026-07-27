@@ -2,9 +2,7 @@
 
 pragma solidity ^0.8.9;
 
-import {
-    Initializable
-} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
+import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 
 contract VanillaGovernable {
     address public governance;

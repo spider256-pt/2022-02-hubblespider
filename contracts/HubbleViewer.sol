@@ -2,13 +2,7 @@
 
 pragma solidity ^0.8.9;
 
-import {
-    IClearingHouse,
-    IMarginAccount,
-    IAMM,
-    IVAMM,
-    IHubbleViewer
-} from "./Interfaces.sol";
+import {IClearingHouse, IMarginAccount, IAMM, IVAMM, IHubbleViewer} from "./Interfaces.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 contract HubbleViewer is IHubbleViewer {
@@ -18,7 +12,7 @@ contract HubbleViewer is IHubbleViewer {
     int256 constant PRECISION_INT = 1e6;
     uint256 constant PRECISION_UINT = 1e6;
 
-    uint constant VUSD_IDX = 0;
+    uint256 constant VUSD_IDX = 0;
 
     IClearingHouse public immutable clearingHouse;
     IMarginAccount public immutable marginAccount;
@@ -37,66 +31,55 @@ contract HubbleViewer is IHubbleViewer {
         address underlying;
     }
 
-    constructor(
-        IClearingHouse _clearingHouse,
-        IMarginAccount _marginAccount,
-        address _registry
-    ) {
+    constructor(IClearingHouse _clearingHouse, IMarginAccount _marginAccount, address _registry) {
         clearingHouse = _clearingHouse;
         marginAccount = _marginAccount;
         registry = _registry;
     }
 
-    function getMarginFractionAndMakerStatus(
-        address[] calldata traders
-    ) external view returns (int256[] memory fractions, bool[] memory isMaker) {
-        uint len = traders.length;
+    function getMarginFractionAndMakerStatus(address[] calldata traders)
+        external
+        view
+        returns (int256[] memory fractions, bool[] memory isMaker)
+    {
+        uint256 len = traders.length;
         fractions = new int256[](len);
         isMaker = new bool[](len);
-        for (uint i = 0; i < len; i++) {
+        for (uint256 i = 0; i < len; i++) {
             fractions[i] = clearingHouse.getMarginFraction(traders[i]);
             isMaker[i] = clearingHouse.isMaker(traders[i]);
         }
     }
 
-    function getNotionalPositionAndMargin(
-        address[] calldata traders
-    )
+    function getNotionalPositionAndMargin(address[] calldata traders)
         external
         view
         returns (uint256[] memory notionalPositions, int256[] memory margins)
     {
         notionalPositions = new uint256[](traders.length);
         margins = new int256[](traders.length);
-        for (uint i = 0; i < traders.length; i++) {
-            (notionalPositions[i], margins[i]) = clearingHouse
-                .getNotionalPositionAndMargin(
-                    traders[i],
-                    true /* includeFundingPayments */
-                );
+        for (uint256 i = 0; i < traders.length; i++) {
+            (notionalPositions[i], margins[i]) = clearingHouse.getNotionalPositionAndMargin(
+                traders[i],
+                true /* includeFundingPayments */
+            );
         }
     }
 
-    function marginAccountLiquidatationStatus(
-        address[] calldata traders
-    )
+    function marginAccountLiquidatationStatus(address[] calldata traders)
         external
         view
         returns (
             IMarginAccount.LiquidationStatus[] memory isLiquidatable,
-            uint[] memory repayAmount,
-            uint[] memory incentivePerDollar
+            uint256[] memory repayAmount,
+            uint256[] memory incentivePerDollar
         )
     {
         isLiquidatable = new IMarginAccount.LiquidationStatus[](traders.length);
-        repayAmount = new uint[](traders.length);
-        incentivePerDollar = new uint[](traders.length);
-        for (uint i = 0; i < traders.length; i++) {
-            (
-                isLiquidatable[i],
-                repayAmount[i],
-                incentivePerDollar[i]
-            ) = marginAccount.isLiquidatable(traders[i], true);
+        repayAmount = new uint256[](traders.length);
+        incentivePerDollar = new uint256[](traders.length);
+        for (uint256 i = 0; i < traders.length; i++) {
+            (isLiquidatable[i], repayAmount[i], incentivePerDollar[i]) = marginAccount.isLiquidatable(traders[i], true);
         }
     }
 
@@ -109,25 +92,18 @@ contract HubbleViewer is IHubbleViewer {
      *   positions[i].unrealizedPnl - in dollars. +ve is profit, -ve if loss
      *   positions[i].avgOpen - Average $ value at which position was started
      */
-    function userPositions(
-        address trader
-    ) external view returns (Position[] memory positions) {
-        uint l = clearingHouse.getAmmsLength();
+    function userPositions(address trader) external view returns (Position[] memory positions) {
+        uint256 l = clearingHouse.getAmmsLength();
         positions = new Position[](l);
-        for (uint i = 0; i < l; i++) {
+        for (uint256 i = 0; i < l; i++) {
             IAMM amm = clearingHouse.amms(i);
-            (positions[i].size, positions[i].openNotional, ) = amm.positions(
-                trader
-            );
+            (positions[i].size, positions[i].openNotional,) = amm.positions(trader);
             if (positions[i].size == 0) {
                 positions[i].unrealizedPnl = 0;
                 positions[i].avgOpen = 0;
             } else {
-                (, positions[i].unrealizedPnl) = amm
-                    .getTakerNotionalPositionAndUnrealizedPnl(trader);
-                positions[i].avgOpen =
-                    (positions[i].openNotional * 1e18) /
-                    _abs(positions[i].size).toUint256();
+                (, positions[i].unrealizedPnl) = amm.getTakerNotionalPositionAndUnrealizedPnl(trader);
+                positions[i].avgOpen = (positions[i].openNotional * 1e18) / _abs(positions[i].size).toUint256();
             }
         }
     }
@@ -141,31 +117,24 @@ contract HubbleViewer is IHubbleViewer {
      *   positions[i].unrealizedPnl - in dollars. +ve is profit, -ve if loss
      *   positions[i].avgOpen - Average $ value at which position was started
      */
-    function makerPositions(
-        address maker
-    ) external view returns (Position[] memory positions) {
-        uint l = clearingHouse.getAmmsLength();
+    function makerPositions(address maker) external view returns (Position[] memory positions) {
+        uint256 l = clearingHouse.getAmmsLength();
         positions = new Position[](l);
-        for (uint i = 0; i < l; i++) {
-            (
-                positions[i].size,
-                positions[i].openNotional,
-                positions[i].unrealizedPnl
-            ) = getMakerPositionAndUnrealizedPnl(maker, i);
+        for (uint256 i = 0; i < l; i++) {
+            (positions[i].size, positions[i].openNotional, positions[i].unrealizedPnl) =
+                getMakerPositionAndUnrealizedPnl(maker, i);
             if (positions[i].size == 0) {
                 positions[i].avgOpen = 0;
             } else {
-                positions[i].avgOpen =
-                    (positions[i].openNotional * 1e18) /
-                    _abs(positions[i].size).toUint256();
+                positions[i].avgOpen = (positions[i].openNotional * 1e18) / _abs(positions[i].size).toUint256();
             }
         }
     }
 
     function markets() external view returns (MarketInfo[] memory _markets) {
-        uint l = clearingHouse.getAmmsLength();
+        uint256 l = clearingHouse.getAmmsLength();
         _markets = new MarketInfo[](l);
-        for (uint i = 0; i < l; i++) {
+        for (uint256 i = 0; i < l; i++) {
             IAMM amm = clearingHouse.amms(i);
             _markets[i] = MarketInfo(address(amm), amm.underlyingAsset());
         }
@@ -179,52 +148,33 @@ contract HubbleViewer is IHubbleViewer {
      * @return quoteAssetQuantity USD rate for the trade
      * @return liquidationPrice Mark Price at which trader will be liquidated
      */
-    function getTakerExpectedMFAndLiquidationPrice(
-        address trader,
-        uint idx,
-        int256 baseAssetQuantity
-    )
+    function getTakerExpectedMFAndLiquidationPrice(address trader, uint256 idx, int256 baseAssetQuantity)
         external
         view
-        returns (
-            int256 expectedMarginFraction,
-            uint256 quoteAssetQuantity,
-            uint256 liquidationPrice
-        )
+        returns (int256 expectedMarginFraction, uint256 quoteAssetQuantity, uint256 liquidationPrice)
     {
         IAMM amm = clearingHouse.amms(idx);
         // get quoteAsset required to swap baseAssetQuantity
         quoteAssetQuantity = getQuote(baseAssetQuantity, idx);
 
         // get total notionalPosition and margin (including unrealizedPnL and funding)
-        (uint256 notionalPosition, int256 margin) = clearingHouse
-            .getNotionalPositionAndMargin(
+        (uint256 notionalPosition, int256 margin) =
+            clearingHouse.getNotionalPositionAndMargin(
                 trader,
                 true /* includeFundingPayments */
             );
 
         // get market specific position info
-        (int256 takerPosSize, , ) = amm.positions(trader);
-        uint takerNowNotional = amm.getCloseQuote(takerPosSize);
-        uint takerUpdatedNotional = amm.getCloseQuote(
-            takerPosSize + baseAssetQuantity
-        );
+        (int256 takerPosSize,,) = amm.positions(trader);
+        uint256 takerNowNotional = amm.getCloseQuote(takerPosSize);
+        uint256 takerUpdatedNotional = amm.getCloseQuote(takerPosSize + baseAssetQuantity);
         // Calculate new total notionalPosition
-        notionalPosition =
-            notionalPosition +
-            takerUpdatedNotional -
-            takerNowNotional;
+        notionalPosition = notionalPosition + takerUpdatedNotional - takerNowNotional;
 
         margin -= _calculateTradeFee(quoteAssetQuantity).toInt256();
         expectedMarginFraction = _getMarginFraction(margin, notionalPosition);
-        liquidationPrice = _getLiquidationPrice(
-            trader,
-            amm,
-            notionalPosition,
-            margin,
-            baseAssetQuantity,
-            quoteAssetQuantity
-        );
+        liquidationPrice =
+            _getLiquidationPrice(trader, amm, notionalPosition, margin, baseAssetQuantity, quoteAssetQuantity);
     }
 
     /**
@@ -235,19 +185,14 @@ contract HubbleViewer is IHubbleViewer {
      * @return expectedMarginFraction Resultant Margin fraction after the tx
      * @return liquidationPrice Mark Price at which maker will be liquidated
      */
-    function getMakerExpectedMFAndLiquidationPrice(
-        address trader,
-        uint idx,
-        uint vUSD,
-        bool isRemove
-    )
+    function getMakerExpectedMFAndLiquidationPrice(address trader, uint256 idx, uint256 vUSD, bool isRemove)
         external
         view
         returns (int256 expectedMarginFraction, uint256 liquidationPrice)
     {
         // get total notionalPosition and margin (including unrealizedPnL and funding)
-        (uint256 notionalPosition, int256 margin) = clearingHouse
-            .getNotionalPositionAndMargin(
+        (uint256 notionalPosition, int256 margin) =
+            clearingHouse.getNotionalPositionAndMargin(
                 trader,
                 true /* includeFundingPayments */
             );
@@ -255,10 +200,10 @@ contract HubbleViewer is IHubbleViewer {
         IAMM amm = clearingHouse.amms(idx);
 
         // get taker info
-        (int256 takerPosSize, , ) = amm.positions(trader);
-        uint takerNotional = amm.getCloseQuote(takerPosSize);
+        (int256 takerPosSize,,) = amm.positions(trader);
+        uint256 takerNotional = amm.getCloseQuote(takerPosSize);
         // get maker info
-        (uint makerDebt, , , , , , ) = amm.makers(trader);
+        (uint256 makerDebt,,,,,,) = amm.makers(trader);
         // calculate total value of deposited liquidity after the tx
         if (isRemove) {
             makerDebt = 2 * (makerDebt - vUSD);
@@ -268,56 +213,29 @@ contract HubbleViewer is IHubbleViewer {
 
         {
             // calculate effective notionalPosition
-            (int256 makerPosSize, , ) = getMakerPositionAndUnrealizedPnl(
-                trader,
-                idx
-            );
-            uint totalPosNotional = amm.getCloseQuote(
-                makerPosSize + takerPosSize
-            );
-            notionalPosition += _max(
-                makerDebt + takerNotional,
-                totalPosNotional
-            );
+            (int256 makerPosSize,,) = getMakerPositionAndUnrealizedPnl(trader, idx);
+            uint256 totalPosNotional = amm.getCloseQuote(makerPosSize + takerPosSize);
+            notionalPosition += _max(makerDebt + takerNotional, totalPosNotional);
         }
 
         {
-            (uint nowNotional, , , ) = amm.getNotionalPositionAndUnrealizedPnl(
-                trader
-            );
+            (uint256 nowNotional,,,) = amm.getNotionalPositionAndUnrealizedPnl(trader);
             notionalPosition -= nowNotional;
         }
 
         expectedMarginFraction = _getMarginFraction(margin, notionalPosition);
-        liquidationPrice = _getLiquidationPrice(
-            trader,
-            amm,
-            notionalPosition,
-            margin,
-            0,
-            0
-        );
+        liquidationPrice = _getLiquidationPrice(trader, amm, notionalPosition, margin, 0, 0);
     }
 
-    function getLiquidationPrice(
-        address trader,
-        uint idx
-    ) external view returns (uint liquidationPrice) {
+    function getLiquidationPrice(address trader, uint256 idx) external view returns (uint256 liquidationPrice) {
         // get total notionalPosition and margin (including unrealizedPnL and funding)
-        (uint256 notionalPosition, int256 margin) = clearingHouse
-            .getNotionalPositionAndMargin(
+        (uint256 notionalPosition, int256 margin) =
+            clearingHouse.getNotionalPositionAndMargin(
                 trader,
                 true /* includeFundingPayments */
             );
         IAMM amm = clearingHouse.amms(idx);
-        liquidationPrice = _getLiquidationPrice(
-            trader,
-            amm,
-            notionalPosition,
-            margin,
-            0,
-            0
-        );
+        liquidationPrice = _getLiquidationPrice(trader, amm, notionalPosition, margin, 0, 0);
     }
 
     /**
@@ -328,25 +246,17 @@ contract HubbleViewer is IHubbleViewer {
      * @return openNotional Position open notional for the current impermanent position inclusive of fee earned
      * @return unrealizedPnl PnL if maker removes liquidity and closes their impermanent position in the same amm
      */
-    function getMakerPositionAndUnrealizedPnl(
-        address _maker,
-        uint idx
-    )
+    function getMakerPositionAndUnrealizedPnl(address _maker, uint256 idx)
         public
         view
         override
-        returns (int256 position, uint openNotional, int256 unrealizedPnl)
+        returns (int256 position, uint256 openNotional, int256 unrealizedPnl)
     {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
 
-        (uint vUSD, uint vAsset, uint dToken, , , , ) = amm.makers(_maker);
-        (position, openNotional, unrealizedPnl) = vamm.get_maker_position(
-            dToken,
-            vUSD,
-            vAsset,
-            dToken
-        );
+        (uint256 vUSD, uint256 vAsset, uint256 dToken,,,,) = amm.makers(_maker);
+        (position, openNotional, unrealizedPnl) = vamm.get_maker_position(dToken, vUSD, vAsset, dToken);
     }
 
     /**
@@ -354,10 +264,7 @@ contract HubbleViewer is IHubbleViewer {
      * @param baseAssetQuantity base asset to long/short
      * @param idx amm index
      */
-    function getQuote(
-        int256 baseAssetQuantity,
-        uint idx
-    ) public view returns (uint256 quoteAssetQuantity) {
+    function getQuote(int256 baseAssetQuantity, uint256 idx) public view returns (uint256 quoteAssetQuantity) {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
 
@@ -375,11 +282,13 @@ contract HubbleViewer is IHubbleViewer {
      * @param idx amm index
      * @param isLong long - true, short - false
      */
-    function getBase(
-        uint256 quoteAssetQuantity,
-        uint idx,
-        bool isLong
-    ) external view returns (int256 /* baseAssetQuantity */) {
+    function getBase(uint256 quoteAssetQuantity, uint256 idx, bool isLong)
+        external
+        view
+        returns (
+            int256 /* baseAssetQuantity */
+        )
+    {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
 
@@ -403,27 +312,24 @@ contract HubbleViewer is IHubbleViewer {
      *   vAssetBalance - base token liquidity in the pool
      *   vUSDBalance - quote token liquidity in the pool
      */
-    function getMakerLiquidity(
-        address _maker,
-        uint idx
-    )
+    function getMakerLiquidity(address _maker, uint256 idx)
         external
         view
         returns (
-            uint vAsset,
-            uint vUSD,
-            uint totalDeposited,
-            uint dToken,
-            uint vAssetBalance,
-            uint vUSDBalance
+            uint256 vAsset,
+            uint256 vUSD,
+            uint256 totalDeposited,
+            uint256 dToken,
+            uint256 vAssetBalance,
+            uint256 vUSDBalance
         )
     {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
-        (vUSD, , dToken, , , , ) = amm.makers(_maker);
+        (vUSD,, dToken,,,,) = amm.makers(_maker);
 
         totalDeposited = 2 * vUSD;
-        uint totalDTokenSupply = vamm.totalSupply();
+        uint256 totalDTokenSupply = vamm.totalSupply();
         vUSDBalance = vamm.balances(0);
         vAssetBalance = vamm.balances(1);
 
@@ -436,14 +342,15 @@ contract HubbleViewer is IHubbleViewer {
     /**
      * @notice calculate base and quote asset amount form dToken
      */
-    function calcWithdrawAmounts(
-        uint dToken,
-        uint idx
-    ) external view returns (uint quoteAsset, uint baseAsset) {
+    function calcWithdrawAmounts(uint256 dToken, uint256 idx)
+        external
+        view
+        returns (uint256 quoteAsset, uint256 baseAsset)
+    {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
 
-        uint totalDTokenSupply = vamm.totalSupply();
+        uint256 totalDTokenSupply = vamm.totalSupply();
         if (totalDTokenSupply > 0) {
             quoteAsset = (vamm.balances(0) * dToken) / totalDTokenSupply;
             baseAsset = (vamm.balances(1) * dToken) / totalDTokenSupply;
@@ -458,18 +365,17 @@ contract HubbleViewer is IHubbleViewer {
      * @return fillAmount base/quote asset amount to be added/removed
      *         dToken - equivalent dToken amount
      */
-    function getMakerQuote(
-        uint idx,
-        uint inputAmount,
-        bool isBase,
-        bool deposit
-    ) external view returns (uint fillAmount, uint dToken) {
+    function getMakerQuote(uint256 idx, uint256 inputAmount, bool isBase, bool deposit)
+        external
+        view
+        returns (uint256 fillAmount, uint256 dToken)
+    {
         IAMM amm = clearingHouse.amms(idx);
         IVAMM vamm = amm.vamm();
 
         if (isBase) {
             // calculate quoteAsset amount, fillAmount = quoteAsset, inputAmount = baseAsset
-            uint baseAssetBal = vamm.balances(1);
+            uint256 baseAssetBal = vamm.balances(1);
             if (baseAssetBal == 0) {
                 fillAmount = (inputAmount * vamm.price_scale()) / 1e30;
             } else {
@@ -477,7 +383,7 @@ contract HubbleViewer is IHubbleViewer {
             }
             dToken = vamm.calc_token_amount([fillAmount, inputAmount], deposit);
         } else {
-            uint bal0 = vamm.balances(0);
+            uint256 bal0 = vamm.balances(0);
             // calculate quote asset amount, fillAmount = baseAsset, inputAmount = quoteAsset
             if (bal0 == 0) {
                 fillAmount = (inputAmount * 1e30) / vamm.price_scale();
@@ -492,13 +398,11 @@ contract HubbleViewer is IHubbleViewer {
      * @notice get user margin for all collaterals
      */
     function userInfo(address trader) external view returns (int256[] memory) {
-        uint length = marginAccount.supportedAssetsLen();
+        uint256 length = marginAccount.supportedAssetsLen();
         int256[] memory _margin = new int256[](length);
         // -ve funding means user received funds
-        _margin[VUSD_IDX] =
-            marginAccount.margin(VUSD_IDX, trader) -
-            clearingHouse.getTotalFunding(trader);
-        for (uint i = 1; i < length; i++) {
+        _margin[VUSD_IDX] = marginAccount.margin(VUSD_IDX, trader) - clearingHouse.getTotalFunding(trader);
+        for (uint256 i = 1; i < length; i++) {
             _margin[i] = marginAccount.margin(i, trader);
         }
         return _margin;
@@ -507,33 +411,24 @@ contract HubbleViewer is IHubbleViewer {
     /**
      * @notice get user account information
      */
-    function getAccountInfo(
-        address trader
-    )
+    function getAccountInfo(address trader)
         external
         view
         returns (
-            int totalCollateral,
+            int256 totalCollateral,
             int256 freeMargin,
             int256 marginFraction,
-            uint notionalPosition,
+            uint256 notionalPosition,
             int256 unrealizedPnl
         )
     {
         int256 margin;
-        (margin, totalCollateral) = marginAccount.weightedAndSpotCollateral(
-            trader
-        );
+        (margin, totalCollateral) = marginAccount.weightedAndSpotCollateral(trader);
         marginFraction = clearingHouse.getMarginFraction(trader);
-        (notionalPosition, unrealizedPnl) = clearingHouse
-            .getTotalNotionalPositionAndUnrealizedPnl(trader);
+        (notionalPosition, unrealizedPnl) = clearingHouse.getTotalNotionalPositionAndUnrealizedPnl(trader);
         int256 minAllowableMargin = clearingHouse.minAllowableMargin();
-        freeMargin =
-            margin +
-            unrealizedPnl -
-            clearingHouse.getTotalFunding(trader) -
-            (notionalPosition.toInt256() * minAllowableMargin) /
-            PRECISION_INT;
+        freeMargin = margin + unrealizedPnl - clearingHouse.getTotalFunding(trader)
+            - (notionalPosition.toInt256() * minAllowableMargin) / PRECISION_INT;
     }
 
     // Internal
@@ -555,18 +450,14 @@ contract HubbleViewer is IHubbleViewer {
         uint256 notionalPosition,
         int256 margin,
         int256 baseAssetQuantity,
-        uint quoteAssetQuantity
+        uint256 quoteAssetQuantity
     ) internal view returns (uint256 liquidationPrice) {
         if (notionalPosition == 0) {
             return 0;
         }
 
-        (
-            ,
-            int256 unrealizedPnl,
-            int256 totalPosSize,
-            uint256 openNotional
-        ) = amm.getNotionalPositionAndUnrealizedPnl(trader);
+        (, int256 unrealizedPnl, int256 totalPosSize, uint256 openNotional) =
+            amm.getNotionalPositionAndUnrealizedPnl(trader);
 
         if (baseAssetQuantity != 0) {
             // Calculate effective position and openNotional
@@ -575,16 +466,11 @@ contract HubbleViewer is IHubbleViewer {
                 openNotional += quoteAssetQuantity;
             } else {
                 // open reverse position
-                uint totalPosNotional = amm.getCloseQuote(
-                    totalPosSize + baseAssetQuantity
-                );
+                uint256 totalPosNotional = amm.getCloseQuote(totalPosSize + baseAssetQuantity);
                 if (_abs(totalPosSize) >= _abs(baseAssetQuantity)) {
                     // position side remains same after the trade
-                    (openNotional, ) = amm.getOpenNotionalWhileReducingPosition(
-                        totalPosSize,
-                        totalPosNotional,
-                        unrealizedPnl,
-                        baseAssetQuantity
+                    (openNotional,) = amm.getOpenNotionalWhileReducingPosition(
+                        totalPosSize, totalPosNotional, unrealizedPnl, baseAssetQuantity
                     );
                 } else {
                     // position side changes after the trade
@@ -594,19 +480,13 @@ contract HubbleViewer is IHubbleViewer {
             totalPosSize += baseAssetQuantity;
         }
 
-        int256 pnlForLiquidation = (clearingHouse.maintenanceMargin() *
-            notionalPosition.toInt256()) /
-            PRECISION_INT -
-            margin;
+        int256 pnlForLiquidation =
+            (clearingHouse.maintenanceMargin() * notionalPosition.toInt256()) / PRECISION_INT - margin;
         int256 _liquidationPrice;
         if (totalPosSize > 0) {
-            _liquidationPrice =
-                ((openNotional.toInt256() + pnlForLiquidation) * 1e18) /
-                totalPosSize;
+            _liquidationPrice = ((openNotional.toInt256() + pnlForLiquidation) * 1e18) / totalPosSize;
         } else if (totalPosSize < 0) {
-            _liquidationPrice =
-                ((openNotional.toInt256() - pnlForLiquidation) * 1e18) /
-                (-totalPosSize);
+            _liquidationPrice = ((openNotional.toInt256() - pnlForLiquidation) * 1e18) / (-totalPosSize);
         }
 
         if (_liquidationPrice < 0) {
@@ -616,27 +496,24 @@ contract HubbleViewer is IHubbleViewer {
         return _liquidationPrice.toUint256();
     }
 
-    function _calculateTradeFee(uint quoteAsset) internal view returns (uint) {
+    function _calculateTradeFee(uint256 quoteAsset) internal view returns (uint256) {
         return (quoteAsset * clearingHouse.tradeFee()) / PRECISION_UINT;
     }
 
     // Pure
 
-    function _getMarginFraction(
-        int256 accountValue,
-        uint notionalPosition
-    ) private pure returns (int256) {
+    function _getMarginFraction(int256 accountValue, uint256 notionalPosition) private pure returns (int256) {
         if (notionalPosition == 0) {
             return type(int256).max;
         }
         return (accountValue * PRECISION_INT) / notionalPosition.toInt256();
     }
 
-    function _abs(int x) private pure returns (int) {
+    function _abs(int256 x) private pure returns (int256) {
         return x >= 0 ? x : -x;
     }
 
-    function _max(uint x, uint y) private pure returns (uint) {
+    function _max(uint256 x, uint256 y) private pure returns (uint256) {
         return x >= y ? x : y;
     }
 }

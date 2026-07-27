@@ -8,30 +8,27 @@ contract TestOracle is Oracle {
     mapping(address => int256) prices;
     mapping(address => int256) twapPrices;
 
-    function getUnderlyingPrice(
-        address underlying
-    ) external view override returns (int256 answer) {
+    function getUnderlyingPrice(address underlying) external view override returns (int256 answer) {
         if (stablePrice[underlying] != 0) {
             return stablePrice[underlying];
         }
-        require(
-            prices[underlying] != 0,
-            "underlying price has not been set as yet"
-        );
+        require(prices[underlying] != 0, "underlying price has not been set as yet");
         return prices[underlying];
     }
 
     function getUnderlyingTwapPrice(
         address underlying,
         uint256 /* intervalInSeconds */
-    ) public view override returns (int256) {
+    )
+        public
+        view
+        override
+        returns (int256)
+    {
         if (stablePrice[underlying] != 0) {
             return stablePrice[underlying];
         }
-        require(
-            twapPrices[underlying] != 0,
-            "underlying twap price has not been set as yet"
-        );
+        require(twapPrices[underlying] != 0, "underlying twap price has not been set as yet");
         return twapPrices[underlying];
     }
 
@@ -39,10 +36,7 @@ contract TestOracle is Oracle {
         prices[underlying] = _price;
     }
 
-    function setUnderlyingTwapPrice(
-        address underlying,
-        int256 _price
-    ) external {
+    function setUnderlyingTwapPrice(address underlying, int256 _price) external {
         twapPrices[underlying] = _price;
     }
 }

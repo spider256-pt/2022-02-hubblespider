@@ -9,14 +9,11 @@ contract Executor is AccessControl {
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
 
-    function execute(
-        address[] calldata targets,
-        bytes[] memory data
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function execute(address[] calldata targets, bytes[] memory data) external onlyRole(DEFAULT_ADMIN_ROLE) {
         bool success;
         bytes memory returnData;
         require(targets.length == data.length, "INVALID_INPUT");
-        for (uint i = 0; i < targets.length; i++) {
+        for (uint256 i = 0; i < targets.length; i++) {
             (success, returnData) = targets[i].call(data[i]);
             require(success, string(returnData));
         }

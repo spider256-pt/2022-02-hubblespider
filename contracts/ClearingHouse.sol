@@ -5,12 +5,7 @@ pragma solidity ^0.8.9;
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {HubbleBase} from "./legos/HubbleBase.sol";
-import {
-    IAMM,
-    IInsuranceFund,
-    IMarginAccount,
-    IClearingHouse
-} from "./Interfaces.sol";
+import {IAMM, IInsuranceFund, IMarginAccount, IClearingHouse} from "./Interfaces.sol";
 import {VUSD} from "./VUSD.sol";
 
 contract ClearingHouse is IClearingHouse, HubbleBase {
@@ -20,8 +15,8 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     uint256 constant PRECISION = 1e6;
 
     int256 public override maintenanceMargin;
-    uint public override tradeFee;
-    uint public override liquidationPenalty;
+    uint256 public override tradeFee;
+    uint256 public override liquidationPenalty;
     int256 public minAllowableMargin;
 
     VUSD public vusd;
@@ -32,20 +27,12 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     uint256[50] private __gap;
 
     event PositionModified(
-        address indexed trader,
-        uint indexed idx,
-        int256 baseAsset,
-        uint quoteAsset,
-        uint256 timestamp
+        address indexed trader, uint256 indexed idx, int256 baseAsset, uint256 quoteAsset, uint256 timestamp
     );
     event PositionLiquidated(
-        address indexed trader,
-        uint indexed idx,
-        int256 baseAsset,
-        uint256 quoteAsset,
-        uint256 timestamp
+        address indexed trader, uint256 indexed idx, int256 baseAsset, uint256 quoteAsset, uint256 timestamp
     );
-    event MarketAdded(uint indexed idx, address indexed amm);
+    event MarketAdded(uint256 indexed idx, address indexed amm);
 
     constructor(address _trustedForwarder) HubbleBase(_trustedForwarder) {}
 
@@ -56,8 +43,8 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
         address _vusd,
         int256 _maintenanceMargin,
         int256 _minAllowableMargin,
-        uint _tradeFee,
-        uint _liquidationPenalty
+        uint256 _tradeFee,
+        uint256 _liquidationPenalty
     ) external initializer {
         _setGovernace(_governance);
 
@@ -78,36 +65,28 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
      * @param baseAssetQuantity Quantity of the base asset to Long (baseAssetQuantity > 0) or Short (baseAssetQuantity < 0)
      * @param quoteAssetLimit Rate at which the trade is executed in the AMM. Used to cap slippage.
      */
-    function openPosition(
-        uint idx,
-        int256 baseAssetQuantity,
-        uint quoteAssetLimit
-    ) external override whenNotPaused {
+    function openPosition(uint256 idx, int256 baseAssetQuantity, uint256 quoteAssetLimit)
+        external
+        override
+        whenNotPaused
+    {
         _openPosition(_msgSender(), idx, baseAssetQuantity, quoteAssetLimit);
     }
 
-    function closePosition(
-        uint idx,
-        uint quoteAssetLimit
-    ) external override whenNotPaused {
+    function closePosition(uint256 idx, uint256 quoteAssetLimit) external override whenNotPaused {
         address trader = _msgSender();
-        (int256 size, , ) = amms[idx].positions(trader);
+        (int256 size,,) = amms[idx].positions(trader);
         _openPosition(trader, idx, -size, quoteAssetLimit);
     }
 
-    function _openPosition(
-        address trader,
-        uint idx,
-        int256 baseAssetQuantity,
-        uint quoteAssetLimit
-    ) internal {
+    function _openPosition(address trader, uint256 idx, int256 baseAssetQuantity, uint256 quoteAssetLimit) internal {
         require(baseAssetQuantity != 0, "CH: baseAssetQuantity == 0");
 
         updatePositions(trader); // adjust funding payments
 
-        (int realizedPnl, uint quoteAsset, bool isPositionIncreased) = amms[idx]
-            .openPosition(trader, baseAssetQuantity, quoteAssetLimit);
-        uint _tradeFee = _chargeFeeAndRealizePnL(
+        (int256 realizedPnl, uint256 quoteAsset, bool isPositionIncreased) =
+            amms[idx].openPosition(trader, baseAssetQuantity, quoteAssetLimit);
+        uint256 _tradeFee = _chargeFeeAndRealizePnL(
             trader,
             realizedPnl,
             quoteAsset,
@@ -116,18 +95,9 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
         marginAccount.transferOutVusd(address(insuranceFund), _tradeFee);
 
         if (isPositionIncreased) {
-            require(
-                isAboveMinAllowableMargin(trader),
-                "CH: Below Minimum Allowable Margin"
-            );
+            require(isAboveMinAllowableMargin(trader), "CH: Below Minimum Allowable Margin");
         }
-        emit PositionModified(
-            trader,
-            idx,
-            baseAssetQuantity,
-            quoteAsset,
-            _blockTimestamp()
-        );
+        emit PositionModified(trader, idx, baseAssetQuantity, quoteAsset, _blockTimestamp());
     }
 
     /**
@@ -138,18 +108,11 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
      *   This means that user is actually adding 2 * baseAssetQuantity * markPrice.
      * @param minDToken Min amount of dTokens to receive. Used to cap slippage.
      */
-    function addLiquidity(
-        uint idx,
-        uint256 baseAssetQuantity,
-        uint minDToken
-    ) external override whenNotPaused {
+    function addLiquidity(uint256 idx, uint256 baseAssetQuantity, uint256 minDToken) external override whenNotPaused {
         address maker = _msgSender();
         updatePositions(maker);
         amms[idx].addLiquidity(maker, baseAssetQuantity, minDToken);
-        require(
-            isAboveMinAllowableMargin(maker),
-            "CH: Below Minimum Allowable Margin"
-        );
+        require(isAboveMinAllowableMargin(maker), "CH: Below Minimum Allowable Margin");
     }
 
     /**
@@ -160,27 +123,21 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
      * @param minBaseValue Min amount of base to remove.
      *   Both the above params enable capping slippage in either direction.
      */
-    function removeLiquidity(
-        uint idx,
-        uint256 dToken,
-        uint minQuoteValue,
-        uint minBaseValue
-    ) external override whenNotPaused {
+    function removeLiquidity(uint256 idx, uint256 dToken, uint256 minQuoteValue, uint256 minBaseValue)
+        external
+        override
+        whenNotPaused
+    {
         address maker = _msgSender();
         updatePositions(maker);
-        (int256 realizedPnl, ) = amms[idx].removeLiquidity(
-            maker,
-            dToken,
-            minQuoteValue,
-            minBaseValue
-        );
+        (int256 realizedPnl,) = amms[idx].removeLiquidity(maker, dToken, minQuoteValue, minBaseValue);
         marginAccount.realizePnL(maker, realizedPnl);
     }
 
     function updatePositions(address trader) public override whenNotPaused {
         require(address(trader) != address(0), "CH: 0x0 trader Address");
         int256 fundingPayment;
-        for (uint i = 0; i < amms.length; i++) {
+        for (uint256 i = 0; i < amms.length; i++) {
             fundingPayment += amms[i].updatePosition(trader);
         }
         // -ve fundingPayment means trader should receive funds
@@ -188,7 +145,7 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     }
 
     function settleFunding() external override whenNotPaused {
-        for (uint i = 0; i < amms.length; i++) {
+        for (uint256 i = 0; i < amms.length; i++) {
             amms[i].settleFunding();
         }
     }
@@ -222,21 +179,13 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     /* ********************* */
 
     function _liquidateMaker(address maker) internal {
-        require(
-            _calcMarginFraction(maker, false) < maintenanceMargin,
-            "CH: Above Maintenance Margin"
-        );
+        require(_calcMarginFraction(maker, false) < maintenanceMargin, "CH: Above Maintenance Margin");
         int256 realizedPnl;
-        uint quoteAsset;
-        for (uint i = 0; i < amms.length; i++) {
-            (, , uint dToken, , , , ) = amms[i].makers(maker);
+        uint256 quoteAsset;
+        for (uint256 i = 0; i < amms.length; i++) {
+            (,, uint256 dToken,,,,) = amms[i].makers(maker);
             // @todo put checks on slippage
-            (int256 _realizedPnl, uint _quote) = amms[i].removeLiquidity(
-                maker,
-                dToken,
-                0,
-                0
-            );
+            (int256 _realizedPnl, uint256 _quote) = amms[i].removeLiquidity(maker, dToken, 0, 0);
             realizedPnl += _realizedPnl;
             quoteAsset += _quote;
         }
@@ -254,32 +203,24 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     function _liquidateTaker(address trader) internal {
         require(
             _calcMarginFraction(
-                trader,
-                false /* check funding payments again */
-            ) < maintenanceMargin,
+                    trader,
+                    false /* check funding payments again */
+                ) < maintenanceMargin,
             "Above Maintenance Margin"
         );
-        int realizedPnl;
-        uint quoteAsset;
+        int256 realizedPnl;
+        uint256 quoteAsset;
         int256 size;
         IAMM _amm;
-        for (uint i = 0; i < amms.length; i++) {
+        for (uint256 i = 0; i < amms.length; i++) {
             // liquidate all positions
             _amm = amms[i];
-            (size, , ) = _amm.positions(trader);
+            (size,,) = _amm.positions(trader);
             if (size != 0) {
-                (int _realizedPnl, uint _quoteAsset) = _amm.liquidatePosition(
-                    trader
-                );
+                (int256 _realizedPnl, uint256 _quoteAsset) = _amm.liquidatePosition(trader);
                 realizedPnl += _realizedPnl;
                 quoteAsset += _quoteAsset;
-                emit PositionLiquidated(
-                    trader,
-                    i,
-                    size,
-                    _quoteAsset,
-                    _blockTimestamp()
-                );
+                emit PositionLiquidated(trader, i, size, _quoteAsset, _blockTimestamp());
             }
         }
 
@@ -293,26 +234,19 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
         );
     }
 
-    function _disperseLiquidationFee(uint liquidationFee) internal {
+    function _disperseLiquidationFee(uint256 liquidationFee) internal {
         if (liquidationFee > 0) {
-            uint toInsurance = liquidationFee / 2;
+            uint256 toInsurance = liquidationFee / 2;
             marginAccount.transferOutVusd(address(insuranceFund), toInsurance);
-            marginAccount.transferOutVusd(
-                _msgSender(),
-                liquidationFee - toInsurance
-            );
+            marginAccount.transferOutVusd(_msgSender(), liquidationFee - toInsurance);
         }
     }
 
-    function _chargeFeeAndRealizePnL(
-        address trader,
-        int realizedPnl,
-        uint quoteAsset,
-        bool isLiquidation
-    ) internal returns (uint fee) {
-        fee = isLiquidation
-            ? _calculateLiquidationPenalty(quoteAsset)
-            : _calculateTradeFee(quoteAsset);
+    function _chargeFeeAndRealizePnL(address trader, int256 realizedPnl, uint256 quoteAsset, bool isLiquidation)
+        internal
+        returns (uint256 fee)
+    {
+        fee = isLiquidation ? _calculateLiquidationPenalty(quoteAsset) : _calculateTradeFee(quoteAsset);
         int256 marginCharge = realizedPnl - fee.toInt256();
         if (marginCharge != 0) {
             marginAccount.realizePnL(trader, marginCharge);
@@ -323,27 +257,24 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     /*        View        */
     /* ****************** */
 
-    function isAboveMaintenanceMargin(
-        address trader
-    ) external view override returns (bool) {
+    function isAboveMaintenanceMargin(address trader) external view override returns (bool) {
         return getMarginFraction(trader) >= maintenanceMargin;
     }
 
-    function isAboveMinAllowableMargin(
-        address trader
-    ) public view override returns (bool) {
+    function isAboveMinAllowableMargin(address trader) public view override returns (bool) {
         return getMarginFraction(trader) >= minAllowableMargin;
     }
 
-    function getMarginFraction(
-        address trader
-    ) public view override returns (int256) {
-        return _calcMarginFraction(trader, true /* includeFundingPayments */);
+    function getMarginFraction(address trader) public view override returns (int256) {
+        return _calcMarginFraction(
+            trader,
+            true /* includeFundingPayments */
+        );
     }
 
     function isMaker(address trader) public view override returns (bool) {
-        for (uint i = 0; i < amms.length; i++) {
-            (, , uint dToken, , , , ) = amms[i].makers(trader);
+        for (uint256 i = 0; i < amms.length; i++) {
+            (,, uint256 dToken,,,,) = amms[i].makers(trader);
             if (dToken > 0) {
                 return true;
             }
@@ -351,21 +282,16 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
         return false;
     }
 
-    function getTotalFunding(
-        address trader
-    ) public view override returns (int256 totalFunding) {
+    function getTotalFunding(address trader) public view override returns (int256 totalFunding) {
         int256 takerFundingPayment;
         int256 makerFundingPayment;
-        for (uint i = 0; i < amms.length; i++) {
-            (takerFundingPayment, makerFundingPayment, , ) = amms[i]
-                .getPendingFundingPayment(trader);
+        for (uint256 i = 0; i < amms.length; i++) {
+            (takerFundingPayment, makerFundingPayment,,) = amms[i].getPendingFundingPayment(trader);
             totalFunding += (takerFundingPayment + makerFundingPayment);
         }
     }
 
-    function getTotalNotionalPositionAndUnrealizedPnl(
-        address trader
-    )
+    function getTotalNotionalPositionAndUnrealizedPnl(address trader)
         public
         view
         override
@@ -373,23 +299,21 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     {
         uint256 _notionalPosition;
         int256 _unrealizedPnl;
-        for (uint i = 0; i < amms.length; i++) {
-            (_notionalPosition, _unrealizedPnl, , ) = amms[i]
-                .getNotionalPositionAndUnrealizedPnl(trader);
+        for (uint256 i = 0; i < amms.length; i++) {
+            (_notionalPosition, _unrealizedPnl,,) = amms[i].getNotionalPositionAndUnrealizedPnl(trader);
             notionalPosition += _notionalPosition;
             unrealizedPnl += _unrealizedPnl;
         }
     }
 
-    function getNotionalPositionAndMargin(
-        address trader,
-        bool includeFundingPayments
-    ) public view override returns (uint256 notionalPosition, int256 margin) {
+    function getNotionalPositionAndMargin(address trader, bool includeFundingPayments)
+        public
+        view
+        override
+        returns (uint256 notionalPosition, int256 margin)
+    {
         int256 unrealizedPnl;
-        (
-            notionalPosition,
-            unrealizedPnl
-        ) = getTotalNotionalPositionAndUnrealizedPnl(trader);
+        (notionalPosition, unrealizedPnl) = getTotalNotionalPositionAndUnrealizedPnl(trader);
         margin = marginAccount.getNormalizedMargin(trader);
         margin += unrealizedPnl;
         if (includeFundingPayments) {
@@ -397,7 +321,7 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
         }
     }
 
-    function getAmmsLength() external view override returns (uint) {
+    function getAmmsLength() external view override returns (uint256) {
         return amms.length;
     }
 
@@ -409,24 +333,16 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     /*   Internal View    */
     /* ****************** */
 
-    function _calculateTradeFee(uint quoteAsset) internal view returns (uint) {
+    function _calculateTradeFee(uint256 quoteAsset) internal view returns (uint256) {
         return (quoteAsset * tradeFee) / PRECISION;
     }
 
-    function _calculateLiquidationPenalty(
-        uint quoteAsset
-    ) internal view returns (uint) {
+    function _calculateLiquidationPenalty(uint256 quoteAsset) internal view returns (uint256) {
         return (quoteAsset * liquidationPenalty) / PRECISION;
     }
 
-    function _calcMarginFraction(
-        address trader,
-        bool includeFundingPayments
-    ) internal view returns (int256) {
-        (
-            uint256 notionalPosition,
-            int256 margin
-        ) = getNotionalPositionAndMargin(trader, includeFundingPayments);
+    function _calcMarginFraction(address trader, bool includeFundingPayments) internal view returns (int256) {
+        (uint256 notionalPosition, int256 margin) = getNotionalPositionAndMargin(trader, includeFundingPayments);
         return _getMarginFraction(margin, notionalPosition);
     }
 
@@ -434,15 +350,11 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     /*        Pure        */
     /* ****************** */
 
-    function _getMarginFraction(
-        int256 accountValue,
-        uint notionalPosition
-    ) private pure returns (int256) {
+    function _getMarginFraction(int256 accountValue, uint256 notionalPosition) private pure returns (int256) {
         if (notionalPosition == 0) {
             return type(int256).max;
         }
-        return
-            (accountValue * PRECISION.toInt256()) / notionalPosition.toInt256();
+        return (accountValue * PRECISION.toInt256()) / notionalPosition.toInt256();
     }
 
     /* ****************** */
@@ -455,10 +367,10 @@ contract ClearingHouse is IClearingHouse, HubbleBase {
     }
 
     function setParams(
-        int _maintenanceMargin,
-        int _minAllowableMargin,
-        uint _tradeFee,
-        uint _liquidationPenality
+        int256 _maintenanceMargin,
+        int256 _minAllowableMargin,
+        uint256 _tradeFee,
+        uint256 _liquidationPenality
     ) external onlyGovernance {
         tradeFee = _tradeFee;
         liquidationPenalty = _liquidationPenality;

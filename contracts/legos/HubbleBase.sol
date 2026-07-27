@@ -2,9 +2,7 @@
 
 pragma solidity ^0.8.9;
 
-import {
-    ERC2771Context
-} from "@openzeppelin/contracts/metatx/ERC2771Context.sol";
+import {ERC2771Context} from "@openzeppelin/contracts/metatx/ERC2771Context.sol";
 import {Pausable} from "@openzeppelin/contracts/security/Pausable.sol";
 import {Context} from "@openzeppelin/contracts/utils/Context.sol";
 
@@ -28,21 +26,11 @@ contract HubbleBase is Governable, Pausable, ERC2771Context {
     /*   Internal View    */
     /* ****************** */
 
-    function _msgSender()
-        internal
-        view
-        override(Context, ERC2771Context)
-        returns (address)
-    {
+    function _msgSender() internal view override(Context, ERC2771Context) returns (address) {
         return super._msgSender();
     }
 
-    function _msgData()
-        internal
-        view
-        override(Context, ERC2771Context)
-        returns (bytes memory)
-    {
+    function _msgData() internal view override(Context, ERC2771Context) returns (bytes memory) {
         return super._msgData();
     }
 

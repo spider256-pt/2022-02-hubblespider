@@ -5,9 +5,7 @@ pragma solidity ^0.8.9;
 import {IClearingHouse, IMarginAccount} from "../Interfaces.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-import {
-    SafeERC20
-} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 contract BatchLiquidator is Ownable {
     using SafeERC20 for IERC20;
@@ -21,19 +19,19 @@ contract BatchLiquidator is Ownable {
     }
 
     function liquidate(address[] calldata traders) external {
-        for (uint i = 0; i < traders.length; i++) {
+        for (uint256 i = 0; i < traders.length; i++) {
             clearingHouse.liquidate(traders[i]);
         }
     }
 
     function liquidateMakers(address[] calldata traders) external {
-        for (uint i = 0; i < traders.length; i++) {
+        for (uint256 i = 0; i < traders.length; i++) {
             clearingHouse.liquidateMaker(traders[i]);
         }
     }
 
     function liquidateTakers(address[] calldata traders) external {
-        for (uint i = 0; i < traders.length; i++) {
+        for (uint256 i = 0; i < traders.length; i++) {
             clearingHouse.liquidateTaker(traders[i]);
         }
     }

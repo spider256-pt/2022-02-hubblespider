@@ -7,7 +7,7 @@ import {MarginAccount} from "../MarginAccount.sol";
 contract MockMarginAccount is MarginAccount {
     constructor(address _trustedForwarder) MarginAccount(_trustedForwarder) {}
 
-    function setMargin(address trader, uint idx, int amount) external {
+    function setMargin(address trader, uint256 idx, int256 amount) external {
         margin[idx][trader] = amount;
     }
 }

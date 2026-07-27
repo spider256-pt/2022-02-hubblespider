@@ -21,28 +21,24 @@ contract Oracle is Governable {
         _setGovernace(_governance);
     }
 
-    function getUnderlyingPrice(
-        address underlying
-    ) external view virtual returns (int256 answer) {
+    function getUnderlyingPrice(address underlying) external view virtual returns (int256 answer) {
         if (stablePrice[underlying] != 0) {
             return stablePrice[underlying];
         }
-        (, answer, , , ) = AggregatorV3Interface(
-            chainLinkAggregatorMap[underlying]
-        ).latestRoundData();
+        (, answer,,,) = AggregatorV3Interface(chainLinkAggregatorMap[underlying]).latestRoundData();
         answer /= 100;
     }
 
-    function getUnderlyingTwapPrice(
-        address underlying,
-        uint256 intervalInSeconds
-    ) public view virtual returns (int256) {
+    function getUnderlyingTwapPrice(address underlying, uint256 intervalInSeconds)
+        public
+        view
+        virtual
+        returns (int256)
+    {
         if (stablePrice[underlying] != 0) {
             return stablePrice[underlying];
         }
-        AggregatorV3Interface aggregator = AggregatorV3Interface(
-            chainLinkAggregatorMap[underlying]
-        );
+        AggregatorV3Interface aggregator = AggregatorV3Interface(chainLinkAggregatorMap[underlying]);
         requireNonEmptyAddress(address(aggregator));
         require(intervalInSeconds != 0, "interval can't be 0");
 
@@ -60,11 +56,7 @@ contract Oracle is Governable {
         //  --+------+-----+-----+-----+-----+-----+
         //         base           current previous now
 
-        (
-            uint80 round,
-            uint256 latestPrice,
-            uint256 latestTimestamp
-        ) = getLatestRoundData(aggregator);
+        (uint80 round, uint256 latestPrice, uint256 latestTimestamp) = getLatestRoundData(aggregator);
         uint256 baseTimestamp = _blockTimestamp() - intervalInSeconds;
         // if latest updated timestamp is earlier than target timestamp, return the latest price.
         if (latestTimestamp < baseTimestamp || round == 0) {
@@ -82,10 +74,7 @@ contract Oracle is Governable {
             }
 
             round = round - 1; // check round sanity
-            (, uint256 currentPrice, uint256 currentTimestamp) = getRoundData(
-                aggregator,
-                round
-            );
+            (, uint256 currentPrice, uint256 currentTimestamp) = getRoundData(aggregator, round);
 
             // check if current round timestamp is earlier than target timestamp
             if (currentTimestamp <= baseTimestamp) {
@@ -93,9 +82,7 @@ contract Oracle is Governable {
                 // now is 1000, intervalInSeconds is 100, then target timestamp is 900. If timestamp of current round is 970,
                 // and timestamp of NEXT round is 880, then the weighted time period will be (970 - 900) = 70,
                 // instead of (970 - 880)
-                weightedPrice =
-                    weightedPrice +
-                    (currentPrice * (previousTimestamp - baseTimestamp));
+                weightedPrice = weightedPrice + (currentPrice * (previousTimestamp - baseTimestamp));
                 break;
             }
 
@@ -111,44 +98,30 @@ contract Oracle is Governable {
     // INTERNAL VIEW FUNCTIONS
     //
 
-    function getLatestRoundData(
-        AggregatorV3Interface _aggregator
-    ) internal view returns (uint80, uint256 finalPrice, uint256) {
-        (
-            uint80 round,
-            int256 latestPrice,
-            ,
-            uint256 latestTimestamp,
-
-        ) = _aggregator.latestRoundData();
+    function getLatestRoundData(AggregatorV3Interface _aggregator)
+        internal
+        view
+        returns (uint80, uint256 finalPrice, uint256)
+    {
+        (uint80 round, int256 latestPrice,, uint256 latestTimestamp,) = _aggregator.latestRoundData();
         finalPrice = uint256(latestPrice);
         if (latestPrice < 0) {
             requireEnoughHistory(round);
-            (round, finalPrice, latestTimestamp) = getRoundData(
-                _aggregator,
-                round - 1
-            );
+            (round, finalPrice, latestTimestamp) = getRoundData(_aggregator, round - 1);
         }
         return (round, finalPrice, latestTimestamp);
     }
 
-    function getRoundData(
-        AggregatorV3Interface _aggregator,
-        uint80 _round
-    ) internal view returns (uint80, uint256, uint256) {
-        (
-            uint80 round,
-            int256 latestPrice,
-            ,
-            uint256 latestTimestamp,
-
-        ) = _aggregator.getRoundData(_round);
+    function getRoundData(AggregatorV3Interface _aggregator, uint80 _round)
+        internal
+        view
+        returns (uint80, uint256, uint256)
+    {
+        (uint80 round, int256 latestPrice,, uint256 latestTimestamp,) = _aggregator.getRoundData(_round);
         while (latestPrice < 0) {
             requireEnoughHistory(round);
             round = round - 1;
-            (, latestPrice, , latestTimestamp, ) = _aggregator.getRoundData(
-                round
-            );
+            (, latestPrice,, latestTimestamp,) = _aggregator.getRoundData(round);
         }
         return (round, uint256(latestPrice), latestTimestamp);
     }
@@ -173,20 +146,14 @@ contract Oracle is Governable {
 
     // Governance
 
-    function setAggregator(
-        address underlying,
-        address aggregator
-    ) external onlyGovernance {
+    function setAggregator(address underlying, address aggregator) external onlyGovernance {
         requireNonEmptyAddress(underlying);
         requireNonEmptyAddress(aggregator);
         chainLinkAggregatorMap[underlying] = aggregator;
         // AggregatorV3Interface(chainLinkAggregatorMap[underlying]).latestRoundData(); // sanity check
     }
 
-    function setStablePrice(
-        address underlying,
-        int256 price
-    ) external onlyGovernance {
+    function setStablePrice(address underlying, int256 price) external onlyGovernance {
         requireNonEmptyAddress(underlying);
         stablePrice[underlying] = price;
     }

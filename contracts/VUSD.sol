@@ -17,7 +17,7 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
 
     struct Withdrawal {
         address usr;
-        uint amount;
+        uint256 amount;
     }
 
     /// @notice vUSD is backed 1:1 with reserveToken (USDC)
@@ -26,10 +26,10 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
     Withdrawal[] public withdrawals;
 
     /// @dev withdrawals will start processing at withdrawals[start]
-    uint public start;
+    uint256 public start;
 
     /// @dev Constrained by block gas limit
-    uint public maxWithdrawalProcesses;
+    uint256 public maxWithdrawalProcesses;
 
     uint256[50] private __gap;
 
@@ -42,25 +42,25 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
         super.initialize("Hubble USD", "hUSD"); // has initializer modifier
         _setGovernace(_governance);
         maxWithdrawalProcesses = 100;
-    }
+    } //done
 
-    function mintWithReserve(address to, uint amount) external {
+    function mintWithReserve(address to, uint256 amount) external {
         reserveToken.safeTransferFrom(msg.sender, address(this), amount);
         _mint(to, amount);
-    }
+    } //done
 
-    function withdraw(uint amount) external {
+    function withdraw(uint256 amount) external {
         burn(amount);
         withdrawals.push(Withdrawal(msg.sender, amount));
     }
 
     function processWithdrawals() external {
-        uint reserve = reserveToken.balanceOf(address(this));
+        uint256 reserve = reserveToken.balanceOf(address(this));
         require(
             reserve >= withdrawals[start].amount,
             "Cannot process withdrawals at this time: Not enough balance"
         );
-        uint i = start;
+        uint256 i = start;
         while (
             i < withdrawals.length && (i - start) <= maxWithdrawalProcesses
         ) {
@@ -80,7 +80,7 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
     }
 
     function setMaxWithdrawalProcesses(
-        uint _maxWithdrawalProcesses
+        uint256 _maxWithdrawalProcesses
     ) external onlyGovernance {
         maxWithdrawalProcesses = _maxWithdrawalProcesses;
     }
