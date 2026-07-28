@@ -62,11 +62,7 @@ contract TestVUSD is Test {
         //Assert
         assertEq(vusd.governance(), address(spider));
         assertEq(vusd.name(), "Hubble USD");
-        assertEq(
-            aftermaxWithdrawalProcess,
-            100,
-            "The initialization not passed"
-        );
+        assertEq(aftermaxWithdrawalProcess, 100, "The initialization not passed");
         vm.stopPrank();
     }
 
@@ -95,5 +91,11 @@ contract TestVUSD is Test {
         console.log("Balance of spider: ", _merc20.balanceOf(spider));
         //Assert
         assertEq(_merc20.balanceOf(spider), 0, "Not burned");
+    }
+
+    function testprocessWithdrawals() public _minit {}
+
+    function testgetDecimal() public {
+        vusd.decimals();
     }
 }

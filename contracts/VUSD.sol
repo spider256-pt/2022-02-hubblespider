@@ -3,9 +3,7 @@
 pragma solidity ^0.8.9;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {
-    SafeERC20
-} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {
     ERC20PresetMinterPauserUpgradeable
 } from "@openzeppelin/contracts-upgradeable/token/ERC20/presets/ERC20PresetMinterPauserUpgradeable.sol";
@@ -52,18 +50,13 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
     function withdraw(uint256 amount) external {
         burn(amount);
         withdrawals.push(Withdrawal(msg.sender, amount));
-    }
+    } //done
 
     function processWithdrawals() external {
         uint256 reserve = reserveToken.balanceOf(address(this));
-        require(
-            reserve >= withdrawals[start].amount,
-            "Cannot process withdrawals at this time: Not enough balance"
-        );
+        require(reserve >= withdrawals[start].amount, "Cannot process withdrawals at this time: Not enough balance");
         uint256 i = start;
-        while (
-            i < withdrawals.length && (i - start) <= maxWithdrawalProcesses
-        ) {
+        while (i < withdrawals.length && (i - start) <= maxWithdrawalProcesses) {
             Withdrawal memory withdrawal = withdrawals[i];
             if (reserve < withdrawal.amount) {
                 break;
@@ -77,11 +70,9 @@ contract VUSD is VanillaGovernable, ERC20PresetMinterPauserUpgradeable {
 
     function decimals() public pure override returns (uint8) {
         return 6;
-    }
+    } //done
 
-    function setMaxWithdrawalProcesses(
-        uint256 _maxWithdrawalProcesses
-    ) external onlyGovernance {
+    function setMaxWithdrawalProcesses(uint256 _maxWithdrawalProcesses) external onlyGovernance {
         maxWithdrawalProcesses = _maxWithdrawalProcesses;
     }
 }
